@@ -477,12 +477,15 @@ export function WaiterView({
   return (
     <div className="space-y-6">
       {/* En-tête service en salle */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div>
-          <h1 className="font-display font-bold text-2xl text-[#F7B733]">
+          <p className="text-[10px] uppercase tracking-[0.26em] text-[#F59B0A] mb-1">
+            Salle & réservations
+          </p>
+          <h1 className="font-display font-medium text-3xl text-[#F4EFE6]">
             Service en salle
           </h1>
-          <p className="text-sm text-[#A89F92] mt-0.5">
+          <p className="text-sm text-[#ABA295] mt-1">
             Relié en direct au site client, aux réservations, à la cuisine et à la caisse.
           </p>
         </div>
@@ -494,8 +497,7 @@ export function WaiterView({
             setTableCode(tables[0]?.code || 'T01');
             setNewOrderOpen(true);
           }}
-          className="min-h-[44px] px-4 rounded-xl text-[#121110] text-sm font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
-          style={{ backgroundColor: accent }}
+          className="btn-gold min-h-[44px] px-5 text-[11px] uppercase tracking-[0.16em] font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
         >
           <ClipboardPlus className="w-4 h-4" />
           Nouvelle commande
@@ -503,29 +505,29 @@ export function WaiterView({
       </div>
 
       {/* Résumé temps réel */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-[#1A1917] border border-[#F59B0A]/30 rounded-2xl p-4 space-y-1">
-          <div className="text-xs text-[#A89F92]">À valider (clients)</div>
-          <div className="font-mono-tabular font-bold text-2xl text-[#F7B733]">
+      <div className="grid grid-cols-2 lg:grid-cols-4 border border-white/[0.08] bg-[#151412] divide-y lg:divide-y-0 lg:divide-x divide-white/[0.08]">
+        <div className="p-5 space-y-1">
+          <div className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">À valider (clients)</div>
+          <div className="font-mono-tabular font-semibold text-3xl text-[#F59B0A]">
             {counts.pending}
           </div>
-          <div className="text-xs text-[#A89F92]">Avant envoi en cuisine</div>
+          <div className="text-xs text-[#7E766B]">Avant envoi en cuisine</div>
         </div>
 
-        <div className="bg-[#1A1917] border border-[#F7B733]/14 rounded-2xl p-4 space-y-1">
-          <div className="text-xs text-[#A89F92]">Prêtes à servir</div>
-          <div className="font-mono-tabular font-bold text-2xl text-[#86EFAC]">
+        <div className="p-5 space-y-1 border-l border-white/[0.08] lg:border-l-0">
+          <div className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">Prêtes à servir</div>
+          <div className="font-mono-tabular font-semibold text-3xl text-[#86EFAC]">
             {counts.ready}
           </div>
-          <div className="text-xs text-[#A89F92]">Sorties de cuisine</div>
+          <div className="text-xs text-[#7E766B]">Sorties de cuisine</div>
         </div>
 
-        <div className="bg-[#1A1917] border border-[#F7B733]/14 rounded-2xl p-4 space-y-1">
-          <div className="text-xs text-[#A89F92]">En cuisine</div>
-          <div className="font-mono-tabular font-bold text-2xl text-[#EFEAE2]">
+        <div className="p-5 space-y-1">
+          <div className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">En cuisine</div>
+          <div className="font-mono-tabular font-semibold text-3xl text-[#F4EFE6]">
             {counts.inKitchen}
           </div>
-          <div className="text-xs text-[#A89F92]">En cours de préparation</div>
+          <div className="text-xs text-[#7E766B]">En cours de préparation</div>
         </div>
 
         <button
@@ -534,13 +536,13 @@ export function WaiterView({
             setViewTab('reservations');
             setNewTransferredAlert(null);
           }}
-          className="text-left bg-[#1A1917] border border-[#F7B733]/14 hover:border-[#F7B733]/40 rounded-2xl p-4 space-y-1 cursor-pointer transition-colors"
+          className="text-left p-5 space-y-1 border-l border-white/[0.08] lg:border-l-0 hover:bg-white/[0.02] cursor-pointer transition-colors"
         >
-          <div className="text-xs text-[#A89F92]">Réservations assignées</div>
-          <div className="font-mono-tabular font-bold text-2xl text-[#F7B733]">
+          <div className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">Réservations assignées</div>
+          <div className="font-mono-tabular font-semibold text-3xl text-[#F59B0A]">
             {counts.confirmedRes}
           </div>
-          <div className="text-xs text-[#A89F92]">
+          <div className="text-xs text-[#7E766B]">
             validée(s) et transférée(s) par le gérant
           </div>
         </button>

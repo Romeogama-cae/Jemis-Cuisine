@@ -65,20 +65,20 @@ export function InquiryForm({
 
   if (sent) {
     return (
-      <div className="bg-[#151514] border border-white/15 p-6 sm:p-8 space-y-4">
-        <div className="flex items-start gap-3">
+      <div className="bg-[#151412] border border-white/[0.12] p-7 sm:p-9 space-y-5">
+        <div className="flex items-start gap-3.5">
           <CheckCircle2 className="w-6 h-6 shrink-0 mt-0.5" style={{ color: accentColor }} />
           <div className="space-y-1.5">
-            <h3 className="font-display text-2xl text-[#F5F2EC]">
+            <h3 className="font-display text-2xl text-[#F4EFE6]">
               {t.inquiry.sentTitle}
             </h3>
-            <p className="text-sm text-[#BEB7AA] leading-relaxed">
+            <p className="text-sm text-[#BEB5A8] leading-relaxed">
               {t.inquiry.refLabel}{' '}
               <span className="font-mono-tabular font-semibold" style={{ color: accentColor }}>
                 {sent.inquiryCode}
               </span>
               . {t.inquiry.sentBody}{' '}
-              <span className="font-mono-tabular text-[#F5F2EC]">{sent.phone}</span>.
+              <span className="font-mono-tabular text-[#F4EFE6]">{sent.phone}</span>.
             </p>
           </div>
         </div>
@@ -92,7 +92,7 @@ export function InquiryForm({
             setMessage('');
             setPreferredDate('');
           }}
-          className="btn-editorial min-h-[42px] px-6 text-xs uppercase tracking-[0.16em] cursor-pointer"
+          className="btn-editorial h-11 px-6 text-[11px] uppercase tracking-[0.18em] cursor-pointer"
         >
           <span>{t.inquiry.sendAnother}</span>
         </button>
@@ -101,10 +101,10 @@ export function InquiryForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="bg-[#151514] border border-white/12 p-6 sm:p-8 space-y-5">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="space-y-1.5">
-          <label className="block text-[11px] uppercase tracking-[0.16em] text-[#C9C2B6]">
+    <form onSubmit={handleSubmit} className="bg-[#151412] border border-white/[0.09] p-7 sm:p-9 space-y-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <div className="space-y-1">
+          <label className="block text-[10px] uppercase tracking-[0.2em] text-[#C9C0B3]">
             {t.inquiry.fullName}
           </label>
           <input
@@ -115,11 +115,11 @@ export function InquiryForm({
               idempotencyRef.current = null;
               setName(e.target.value);
             }}
-            className="w-full bg-transparent border-b border-white/25 py-2.5 text-sm text-[#F5F2EC] focus:outline-none focus:border-[#F59B0A]"
+            className="w-full bg-transparent border-b border-white/20 py-2.5 text-sm text-[#F4EFE6] focus:outline-none focus:border-[#F59B0A] transition-colors"
           />
         </div>
-        <div className="space-y-1.5">
-          <label className="block text-[11px] uppercase tracking-[0.16em] text-[#C9C2B6]">
+        <div className="space-y-1">
+          <label className="block text-[10px] uppercase tracking-[0.2em] text-[#C9C0B3]">
             {t.inquiry.phone}
           </label>
           <input
@@ -131,13 +131,13 @@ export function InquiryForm({
               setPhone(e.target.value);
             }}
             placeholder="+243 9XX XXX XXX"
-            className="w-full bg-transparent border-b border-white/25 py-2.5 text-sm font-mono-tabular text-[#F5F2EC] placeholder:text-[#6E675C] focus:outline-none focus:border-[#F59B0A]"
+            className="w-full bg-transparent border-b border-white/20 py-2.5 text-sm font-mono-tabular text-[#F4EFE6] placeholder:text-[#6B645A] focus:outline-none focus:border-[#F59B0A] transition-colors"
           />
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <label className="block text-[11px] uppercase tracking-[0.16em] text-[#C9C2B6]">
+      <div className="space-y-1">
+        <label className="block text-[10px] uppercase tracking-[0.2em] text-[#C9C0B3]">
           {t.inquiry.email}
         </label>
         <input
@@ -148,20 +148,20 @@ export function InquiryForm({
             setEmail(e.target.value);
           }}
           placeholder="nom@exemple.com"
-          className="w-full bg-transparent border-b border-white/25 py-2.5 text-sm text-[#F5F2EC] placeholder:text-[#6E675C] focus:outline-none focus:border-[#F59B0A]"
+          className="w-full bg-transparent border-b border-white/20 py-2.5 text-sm text-[#F4EFE6] placeholder:text-[#6B645A] focus:outline-none focus:border-[#F59B0A] transition-colors"
         />
       </div>
 
       {type === 'evenement' && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="space-y-1.5">
-            <label className="block text-[11px] uppercase tracking-[0.16em] text-[#C9C2B6]">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+          <div className="space-y-1">
+            <label className="block text-[10px] uppercase tracking-[0.2em] text-[#C9C0B3]">
               {t.inquiry.eventType}
             </label>
             <select
               value={eventType}
               onChange={(e) => setEventType(e.target.value)}
-              className="w-full bg-[#151514] border-b border-white/25 py-2.5 text-sm text-[#F5F2EC] focus:outline-none focus:border-[#F59B0A]"
+              className="w-full bg-[#151412] border-b border-white/20 py-2.5 text-sm text-[#F4EFE6] focus:outline-none focus:border-[#F59B0A]"
             >
               <option value="Anniversaire">Anniversaire / Birthday</option>
               <option value="Dîner en groupe">Dîner en groupe / Group dinner</option>
@@ -170,19 +170,19 @@ export function InquiryForm({
               <option value="Événement particulier">Autre / Other</option>
             </select>
           </div>
-          <div className="space-y-1.5">
-            <label className="block text-[11px] uppercase tracking-[0.16em] text-[#C9C2B6]">
+          <div className="space-y-1">
+            <label className="block text-[10px] uppercase tracking-[0.2em] text-[#C9C0B3]">
               {t.inquiry.preferredDate}
             </label>
             <input
               type="date"
               value={preferredDate}
               onChange={(e) => setPreferredDate(e.target.value)}
-              className="w-full bg-transparent border-b border-white/25 py-2 text-sm text-[#F5F2EC] focus:outline-none focus:border-[#F59B0A]"
+              className="w-full bg-transparent border-b border-white/20 py-2 text-sm text-[#F4EFE6] focus:outline-none focus:border-[#F59B0A]"
             />
           </div>
-          <div className="space-y-1.5">
-            <label className="block text-[11px] uppercase tracking-[0.16em] text-[#C9C2B6]">
+          <div className="space-y-1">
+            <label className="block text-[10px] uppercase tracking-[0.2em] text-[#C9C0B3]">
               {t.inquiry.guests}
             </label>
             <input
@@ -191,14 +191,14 @@ export function InquiryForm({
               max={200}
               value={guests}
               onChange={(e) => setGuests(e.target.value)}
-              className="w-full bg-transparent border-b border-white/25 py-2 text-sm font-mono-tabular text-[#F5F2EC] focus:outline-none focus:border-[#F59B0A]"
+              className="w-full bg-transparent border-b border-white/20 py-2 text-sm font-mono-tabular text-[#F4EFE6] focus:outline-none focus:border-[#F59B0A]"
             />
           </div>
         </div>
       )}
 
-      <div className="space-y-1.5">
-        <label className="block text-[11px] uppercase tracking-[0.16em] text-[#C9C2B6]">
+      <div className="space-y-1">
+        <label className="block text-[10px] uppercase tracking-[0.2em] text-[#C9C0B3]">
           {t.inquiry.message}
         </label>
         <textarea
@@ -213,12 +213,12 @@ export function InquiryForm({
           placeholder={
             type === 'evenement' ? t.inquiry.placeholderEvent : t.inquiry.placeholderContact
           }
-          className="w-full bg-transparent border-b border-white/25 py-2 text-sm text-[#F5F2EC] placeholder:text-[#6E675C] focus:outline-none focus:border-[#F59B0A]"
+          className="w-full bg-transparent border-b border-white/20 py-2 text-sm text-[#F4EFE6] placeholder:text-[#6B645A] focus:outline-none focus:border-[#F59B0A] transition-colors"
         />
       </div>
 
       {error && (
-        <div role="alert" className="bg-[#331819] border border-[#991B1B] text-[#FECACA] p-3 text-xs">
+        <div role="alert" className="bg-[#331819] border border-[#991B1B]/70 text-[#FECACA] p-3 text-xs">
           {error}
         </div>
       )}
@@ -226,7 +226,7 @@ export function InquiryForm({
       <button
         type="submit"
         disabled={submitting}
-        className="btn-editorial min-h-[46px] px-7 text-xs uppercase tracking-[0.18em] font-medium disabled:opacity-60 cursor-pointer"
+        className="btn-gold h-12 px-8 text-[11px] uppercase tracking-[0.2em] font-semibold disabled:opacity-60 cursor-pointer"
       >
         <span>{submitting ? t.inquiry.sending : t.inquiry.submit}</span>
       </button>

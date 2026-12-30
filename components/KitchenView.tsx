@@ -100,13 +100,16 @@ export function KitchenView({ orders, onRefresh }: KitchenViewProps) {
   };
 
   return (
-    <div className="space-y-6 text-[#EFEAE2]">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F7B733]/14 pb-4">
+    <div className="space-y-6 text-[#F4EFE6]">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div>
-          <h1 className="font-display font-bold text-2xl text-[#F7B733]">
+          <p className="text-[10px] uppercase tracking-[0.26em] text-[#F59B0A] mb-1">
+            Passe & préparation
+          </p>
+          <h1 className="font-display font-medium text-3xl text-[#F4EFE6]">
             Écran cuisine
           </h1>
-          <p className="text-sm text-[#A89F92] mt-0.5">
+          <p className="text-sm text-[#ABA295] mt-1">
             Relié en direct au service en salle et à la caisse · Ordre d’arrivée strict (FIFO)
           </p>
         </div>
@@ -115,18 +118,18 @@ export function KitchenView({ orders, onRefresh }: KitchenViewProps) {
           <button
             type="button"
             onClick={() => playKitchenChime()}
-            className="min-h-[44px] px-4 rounded-xl border border-[#F7B733]/25 bg-[#1A1917] hover:bg-[#22201D] text-sm font-medium text-[#EFEAE2] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] px-4 border border-white/[0.14] bg-[#151412] hover:border-white/35 text-xs uppercase tracking-[0.14em] font-medium text-[#F4EFE6] inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Volume2 className="w-4 h-4 text-[#F7B733]" />
+            <Volume2 className="w-4 h-4 text-[#F59B0A]" />
             Tester le son
           </button>
           <button
             type="button"
             onClick={() => setSoundEnabled((v) => !v)}
-            className={`min-h-[44px] px-4 rounded-xl text-sm font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap ${
+            className={`min-h-[44px] px-4 text-xs uppercase tracking-[0.14em] font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap transition-colors ${
               soundEnabled
-                ? 'bg-[#F59B0A] text-[#121110]'
-                : 'bg-[#1A1917] text-[#A89F92] border border-[#F7B733]/20'
+                ? 'btn-gold'
+                : 'bg-[#151412] text-[#ABA295] border border-white/[0.12]'
             }`}
           >
             {soundEnabled ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
@@ -136,24 +139,24 @@ export function KitchenView({ orders, onRefresh }: KitchenViewProps) {
       </div>
 
       {/* Résumé temps réel cuisine */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="bg-[#1A1917] border border-[#F59B0A]/25 rounded-2xl p-4 space-y-0.5">
-          <div className="text-xs text-[#A89F92]">En préparation</div>
-          <div className="font-mono-tabular font-bold text-2xl text-[#F7B733]">{queue.length}</div>
+      <div className="grid grid-cols-3 border border-white/[0.08] bg-[#151412] divide-x divide-white/[0.08]">
+        <div className="p-5 space-y-1">
+          <div className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">En préparation</div>
+          <div className="font-mono-tabular font-semibold text-3xl text-[#F59B0A]">{queue.length}</div>
         </div>
-        <div className="bg-[#1A1917] border border-[#F7B733]/14 rounded-2xl p-4 space-y-0.5">
-          <div className="text-xs text-[#A89F92]">Urgentes (+20 min)</div>
+        <div className="p-5 space-y-1">
+          <div className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">Urgentes (+20 min)</div>
           <div
-            className={`font-mono-tabular font-bold text-2xl ${
+            className={`font-mono-tabular font-semibold text-3xl ${
               urgentCount > 0 ? 'text-[#FCA5A5]' : 'text-[#86EFAC]'
             }`}
           >
             {urgentCount}
           </div>
         </div>
-        <div className="bg-[#1A1917] border border-[#2F7D57]/40 rounded-2xl p-4 space-y-0.5">
-          <div className="text-xs text-[#A89F92]">Prêtes (au passe)</div>
-          <div className="font-mono-tabular font-bold text-2xl text-[#86EFAC]">
+        <div className="p-5 space-y-1">
+          <div className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">Prêtes au passe</div>
+          <div className="font-mono-tabular font-semibold text-3xl text-[#86EFAC]">
             {readyPassOrders.length}
           </div>
         </div>
@@ -184,26 +187,26 @@ export function KitchenView({ orders, onRefresh }: KitchenViewProps) {
             return (
               <article
                 key={order.id}
-                className={`rounded-2xl border p-5 flex flex-col justify-between gap-5 ${
+                className={`border p-5 flex flex-col justify-between gap-5 ${
                   urgent
-                    ? 'bg-[#2B1416] border-[#DC2626]'
+                    ? 'bg-[#281315] border-[#DC2626]'
                     : warn
-                    ? 'bg-[#2A2111] border-[#D97706]'
-                    : 'bg-[#1A1917] border-[#F7B733]/18'
+                    ? 'bg-[#261E10] border-[#D97706]'
+                    : 'bg-[#151412] border-white/[0.1]'
                 }`}
               >
                 <div className="space-y-4">
-                  <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#F7B733]/12">
+                  <div className="flex items-start justify-between gap-3 pb-3 border-b border-white/[0.08]">
                     <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#A89F92]">
-                        <span className="font-mono-tabular text-[#F7B733] font-semibold">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#ABA295]">
+                        <span className="font-mono-tabular text-[#F59B0A] font-semibold">
                           #{idx + 1} · {order.orderCode}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-[#121110] border border-[#F7B733]/18 text-[11px] text-[#EFEAE2]">
-                          {FULFILLMENT_BADGE[order.fulfillment]}
+                        <span className="text-[11px] uppercase tracking-[0.12em] text-[#ABA295]">
+                          · {FULFILLMENT_BADGE[order.fulfillment]}
                         </span>
                       </div>
-                      <h2 className="font-display font-bold text-xl text-[#EFEAE2]">
+                      <h2 className="font-display font-medium text-xl text-[#F4EFE6]">
                         {order.fulfillment === 'sur_place'
                           ? order.tableLabel || order.tableCode
                           : order.customerName || formatOrderDestination(order)}
@@ -279,9 +282,9 @@ export function KitchenView({ orders, onRefresh }: KitchenViewProps) {
                   type="button"
                   disabled={busyId === order.id}
                   onClick={() => handleMarkReady(order.id)}
-                  className="w-full min-h-[54px] rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-display font-bold text-base inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 transition-colors"
+                  className="w-full min-h-[52px] bg-[#16A34A] hover:bg-[#15803D] text-white text-xs uppercase tracking-[0.16em] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 transition-colors"
                 >
-                  <Check className="w-5 h-5" />
+                  <Check className="w-4 h-4" />
                   Marquer prête → Salle
                 </button>
               </article>

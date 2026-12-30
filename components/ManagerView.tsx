@@ -412,36 +412,39 @@ export function ManagerView({
 
   return (
     <div className="space-y-6">
-      <div className="no-print flex flex-wrap items-end justify-between gap-4">
+      <div className="no-print flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div>
-          <h1 className="font-display font-bold text-2xl text-[#F7B733]">
+          <p className="text-[10px] uppercase tracking-[0.26em] text-[#F59B0A] mb-1">
+            Direction & pilotage
+          </p>
+          <h1 className="font-display font-medium text-3xl text-[#F4EFE6]">
             Espace gérant
           </h1>
-          <p className="text-sm text-[#A89F92] mt-0.5">
+          <p className="text-sm text-[#ABA295] mt-1">
             Suivi du site, validation des réservations et commentaires, et pilotage de l’équipe.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
+        <div className="flex flex-wrap items-center gap-2.5 text-[11px] uppercase tracking-[0.14em] font-medium">
           <Link
             href="/"
-            className="min-h-[38px] px-3.5 rounded-xl border border-[#F7B733]/20 bg-[#1A1917] text-[#F7B733] hover:bg-[#22201D] inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="min-h-[40px] px-4 border border-white/[0.14] bg-[#151412] text-[#F4EFE6] hover:border-white/35 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
           >
-            <ExternalLink className="w-3.5 h-3.5" />
+            <ExternalLink className="w-3.5 h-3.5 text-[#F59B0A]" />
             Site public
           </Link>
           <Link
             href="/client"
-            className="min-h-[38px] px-3.5 rounded-xl border border-[#F7B733]/20 bg-[#1A1917] text-[#EFEAE2] hover:bg-[#22201D] inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="min-h-[40px] px-4 border border-white/[0.14] bg-[#151412] text-[#F4EFE6] hover:border-white/35 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
           >
-            <ArrowUpRight className="w-3.5 h-3.5" />
+            <ArrowUpRight className="w-3.5 h-3.5 text-[#F59B0A]" />
             Page commandes
           </Link>
         </div>
       </div>
 
       {/* Navigation épurée : uniquement l'essentiel */}
-      <div className="no-print flex items-center gap-1 p-1 bg-[#1A1917] border border-[#F7B733]/12 rounded-xl overflow-x-auto max-w-full">
+      <div className="no-print flex items-center gap-7 border-b border-white/[0.08] overflow-x-auto max-w-full">
         {(
           [
             ['rapports', 'Vue d’ensemble'],
@@ -454,8 +457,10 @@ export function ManagerView({
             key={key}
             type="button"
             onClick={() => setTab(key)}
-            className={`min-h-[40px] px-4 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-              tab === key ? 'bg-[#2A2723] text-[#F7B733] shadow-sm' : 'text-[#A89F92] hover:text-[#F8F1E4]'
+            className={`pb-3 text-[11px] uppercase tracking-[0.16em] border-b-2 -mb-px whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              tab === key
+                ? 'border-[#F59B0A] text-[#F4EFE6] font-semibold'
+                : 'border-transparent text-[#ABA295] hover:text-[#F4EFE6]'
             }`}
           >
             {label}

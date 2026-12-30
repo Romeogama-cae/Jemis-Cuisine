@@ -133,67 +133,79 @@ export function DriverView({
           </button>
         </div>
       )}
+      <div className="border-b border-white/[0.08] pb-5">
+        <p className="text-[10px] uppercase tracking-[0.26em] text-[#F59B0A] mb-1">
+          Logistique & liaison client
+        </p>
+        <h1 className="font-display font-medium text-3xl text-[#F4EFE6]">
+          Espace livreur
+        </h1>
+        <p className="text-sm text-[#ABA295] mt-1">
+          Prenez en charge une course, contactez le client et suivez l’itinéraire jusqu’à la porte.
+        </p>
+      </div>
+
       {/* KPI */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-[#2C2A27] bg-[#161513] p-4">
+      <div className="grid sm:grid-cols-3 border border-white/[0.08] bg-[#151412] divide-y sm:divide-y-0 sm:divide-x divide-white/[0.08]">
+        <div className="p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#9A9186]">
+            <span className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">
               À récupérer / préparer
             </span>
-            <Clock className="h-4 w-4 text-amber-400" />
+            <Clock className="h-4 w-4 text-[#F59B0A]" />
           </div>
-          <p className="mt-2 font-serif text-3xl font-bold text-[#FAF8F4]">
+          <p className="mt-2 font-mono-tabular text-3xl font-semibold text-[#F4EFE6]">
             {waitingToPick.length}
           </p>
         </div>
-        <div className="rounded-2xl border border-[#2C2A27] bg-[#161513] p-4">
+        <div className="p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#9A9186]">
+            <span className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">
               Mes courses en cours
             </span>
             <Truck className="h-4 w-4 text-sky-400" />
           </div>
-          <p className="mt-2 font-serif text-3xl font-bold text-sky-300">
+          <p className="mt-2 font-mono-tabular text-3xl font-semibold text-sky-300">
             {myActiveDeliveries.length}
           </p>
         </div>
-        <div className="rounded-2xl border border-[#2C2A27] bg-[#161513] p-4">
+        <div className="p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#9A9186]">
+            <span className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">
               Livraisons terminées
             </span>
             <CheckCircle2 className="h-4 w-4 text-emerald-400" />
           </div>
-          <p className="mt-2 font-serif text-3xl font-bold text-emerald-300">
+          <p className="mt-2 font-mono-tabular text-3xl font-semibold text-emerald-300">
             {completedDeliveries.length}
           </p>
         </div>
       </div>
 
       {/* Driver contact phone bar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-amber-500/25 bg-[#1B1813] p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-l-2 border-[#F59B0A] bg-[#151412] p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-amber-400">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#F59B0A]">
             Votre numéro partagé avec le client
           </p>
-          <p className="mt-0.5 text-xs text-[#C8BFB3]">
-            Ce numéro est affiché sur le suivi client dès que vous prenez en charge une livraison.
+          <p className="mt-1 text-xs text-[#ABA295]">
+            Affiché sur le suivi client dès que vous prenez en charge une livraison.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Phone className="h-4 w-4 shrink-0 text-amber-400" />
+        <div className="flex items-center gap-2.5 border-b border-white/25 pb-1.5">
+          <Phone className="h-4 w-4 shrink-0 text-[#F59B0A]" />
           <input
             type="tel"
             value={driverPhone}
             onChange={(e) => setDriverPhone(e.target.value)}
             placeholder="+243 81 000 0000"
-            className="w-52 rounded-xl border border-[#3A352C] bg-[#121110] px-3 py-2 text-xs text-[#FAF8F4] outline-none focus:border-amber-500"
+            className="w-52 bg-transparent text-sm font-mono-tabular text-[#F4EFE6] outline-none placeholder:text-[#7E766B]"
           />
         </div>
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-6 border-b border-white/[0.08]">
         {(
           [
             { id: 'active', label: `Livraisons actives (${deliveryOrders.filter((o) => o.deliveryStatus !== 'livree').length})` },
@@ -205,10 +217,10 @@ export function DriverView({
             key={tab.id}
             type="button"
             onClick={() => setFilter(tab.id)}
-            className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+            className={`pb-3 text-[11px] uppercase tracking-[0.16em] border-b-2 -mb-px transition-colors cursor-pointer ${
               filter === tab.id
-                ? 'bg-amber-500 text-[#141413]'
-                : 'border border-[#2C2A27] bg-[#161513] text-[#C8BFB3] hover:border-amber-500/40'
+                ? 'border-[#F59B0A] text-[#F4EFE6] font-semibold'
+                : 'border-transparent text-[#ABA295] hover:text-[#F4EFE6]'
             }`}
           >
             {tab.label}
@@ -239,14 +251,14 @@ export function DriverView({
             return (
               <div
                 key={order.id}
-                className={`flex flex-col justify-between rounded-2xl border p-5 transition ${
+                className={`flex flex-col justify-between border p-5 transition-colors ${
                   isDelivered
-                    ? 'border-emerald-500/30 bg-[#141916]'
+                    ? 'border-emerald-500/30 bg-[#121714]'
                     : isMine
-                      ? 'border-sky-500/45 bg-[#141920]'
+                      ? 'border-sky-500/45 bg-[#12171D]'
                       : isTakenByOther
-                        ? 'border-[#332F29] bg-[#151412] opacity-80'
-                        : 'border-amber-500/35 bg-[#181613]'
+                        ? 'border-white/[0.06] bg-[#151412] opacity-80'
+                        : 'border-white/[0.12] bg-[#151412]'
                 }`}
               >
                 <div className="space-y-4">
@@ -384,13 +396,13 @@ export function DriverView({
                 </div>
 
                 {/* Actions */}
-                <div className="mt-4 flex flex-wrap gap-2 border-t border-[#2C2A27] pt-4">
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-white/[0.08] pt-4">
                   {!isDelivered && !isTakenByOther && !isMine && (
                     <button
                       type="button"
                       disabled={busyId === order.id}
                       onClick={() => handleAction(order.id, 'claim')}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-[#141413] hover:bg-amber-400 disabled:opacity-50"
+                      className="btn-gold flex flex-1 min-h-[44px] items-center justify-center gap-2 px-4 text-[11px] uppercase tracking-[0.15em] font-semibold disabled:opacity-50 cursor-pointer"
                     >
                       <Truck className="h-3.5 w-3.5" />
                       {busyId === order.id
@@ -404,7 +416,7 @@ export function DriverView({
                       type="button"
                       disabled={busyId === order.id}
                       onClick={() => handleAction(order.id, 'deliver')}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-[#0E1712] hover:bg-emerald-400 disabled:opacity-50"
+                      className="flex flex-1 min-h-[44px] items-center justify-center gap-2 bg-emerald-600 px-4 text-[11px] uppercase tracking-[0.15em] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer transition-colors"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       {busyId === order.id ? 'Validation…' : 'Marquer livrée'}

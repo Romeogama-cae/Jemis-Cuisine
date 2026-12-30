@@ -14,8 +14,8 @@ export function EventsView({ restaurant }: { restaurant: RestaurantConfig }) {
   const accent = restaurant.accentColor || '#F59B0A';
 
   return (
-    <section className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20 space-y-14">
-      <div className="space-y-4 border-b border-white/10 pb-8">
+    <section className="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24 space-y-16">
+      <div className="space-y-4 border-b border-white/[0.09] pb-9">
         <StrokeRevealHeading
           key={`events-heading-${lang}`}
           as="h1"
@@ -23,35 +23,37 @@ export function EventsView({ restaurant }: { restaurant: RestaurantConfig }) {
           eyebrow={t.events.eyebrow}
           accentColor={accent}
           lines={[t.events.title]}
-          className="text-4xl sm:text-5xl leading-[1.08]"
+          className="text-4xl sm:text-5xl lg:text-[3.5rem] leading-[1.06]"
         />
-        <p className="text-sm sm:text-base text-[#B5AEA2] max-w-2xl leading-relaxed">
+        <p className="text-sm sm:text-base text-[#ABA295] max-w-2xl leading-relaxed">
           {t.events.subtitle}
         </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-white/[0.09] border border-white/[0.09]">
         {t.events.types.map((ev, idx) => {
           const Icon = EVENT_ICONS[idx % EVENT_ICONS.length];
           return (
             <EditorialReveal
               key={ev.title}
-              delay={idx * 0.06}
-              className="bg-[#151514] border border-white/12 p-6 space-y-3"
+              delay={idx * 0.05}
+              className="bg-[#151412] p-7 space-y-3.5"
             >
               <Icon className="w-5 h-5" style={{ color: accent }} />
-              <h2 className="font-display text-xl text-[#F5F2EC]">{ev.title}</h2>
-              <p className="text-xs sm:text-sm text-[#B5AEA2] leading-relaxed">{ev.text}</p>
+              <h2 className="font-display text-2xl text-[#F4EFE6]">{ev.title}</h2>
+              <p className="text-xs sm:text-sm text-[#A99F92] leading-relaxed">{ev.text}</p>
             </EditorialReveal>
           );
         })}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-        <div className="lg:col-span-5 space-y-4">
-          <h2 className="font-display text-3xl text-[#F5F2EC]">{t.events.formTitle}</h2>
-          <p className="text-sm text-[#A8A095] leading-relaxed">{t.events.formText}</p>
-          <div className="aspect-[4/3] overflow-hidden border border-white/12">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+        <div className="lg:col-span-5 space-y-5">
+          <h2 className="font-display text-3xl text-[#F4EFE6] headline-balance">
+            {t.events.formTitle}
+          </h2>
+          <p className="text-sm text-[#ABA295] leading-relaxed">{t.events.formText}</p>
+          <div className="aspect-[4/3] overflow-hidden border border-white/[0.1] bg-[#151412]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/assets/aistudio/1798454194602_a19b5f07.jpg"

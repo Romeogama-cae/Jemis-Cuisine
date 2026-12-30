@@ -120,9 +120,9 @@ export function ReservationVoucherModal({
       aria-modal="true"
       aria-label={title}
     >
-      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-[#2C2A27] bg-[#161513] text-[#F5F1EB] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#2C2A27] px-5 py-4 print:hidden">
-          <div className="flex items-center gap-2 text-sm font-bold text-amber-400">
+      <div className="w-full max-w-md overflow-hidden border border-white/[0.14] bg-[#151412] text-[#F4EFE6] shadow-2xl shadow-black/70">
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-6 py-4 print:hidden">
+          <div className="flex items-center gap-2.5 text-[11px] uppercase tracking-[0.2em] font-semibold text-[#F59B0A]">
             <QrCode className="h-4 w-4" />
             <span>{title}</span>
           </div>
@@ -130,7 +130,7 @@ export function ReservationVoucherModal({
             type="button"
             onClick={onClose}
             aria-label={isEn ? 'Close' : 'Fermer'}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#322F2B] bg-[#1F1E1B] text-[#B8AFA4] hover:border-amber-500/40 hover:text-amber-300"
+            className="flex h-9 w-9 items-center justify-center border border-white/[0.12] text-[#ABA295] hover:border-white/35 hover:text-[#F4EFE6] transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -265,18 +265,18 @@ export function ReservationVoucherModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-[#2C2A27] px-5 py-4 print:hidden">
+        <div className="flex items-center justify-end gap-2.5 border-t border-white/[0.08] bg-[#0E0D0C] px-6 py-4 print:hidden">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-[#322F2B] bg-[#1F1E1B] px-4 py-2 text-xs font-semibold text-[#D6CEC2] hover:bg-[#2A2824]"
+            className="min-h-[42px] border border-white/[0.16] px-5 text-[11px] uppercase tracking-[0.16em] font-medium text-[#F4EFE6] hover:border-white/40 transition-colors cursor-pointer"
           >
             {isEn ? 'Close' : 'Fermer'}
           </button>
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-[#141413] hover:bg-amber-400"
+            className="btn-gold min-h-[42px] inline-flex items-center gap-2 px-5 text-[11px] uppercase tracking-[0.16em] font-semibold cursor-pointer"
           >
             <Printer className="h-3.5 w-3.5" />
             {isEn ? 'Print voucher' : 'Imprimer le bon'}

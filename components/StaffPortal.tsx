@@ -360,7 +360,7 @@ export function StaffPortal({
 
   if (loading || !bootstrap) {
     return (
-      <div className="min-h-screen bg-[#121110] flex items-center justify-center p-6 text-sm text-[#A89F92]">
+      <div className="min-h-screen bg-[#0E0D0C] flex items-center justify-center p-6 text-sm text-[#ABA295]">
         Chargement de l’espace équipe…
       </div>
     );
@@ -374,27 +374,27 @@ export function StaffPortal({
   // Écran non authentifié (première configuration OU connexion stricte par poste)
   if (!user) {
     return (
-      <div className="min-h-screen bg-[#121110] flex flex-col">
+      <div className="min-h-screen bg-[#0E0D0C] flex flex-col">
         <BrandThemeSync accentColor={accent} />
-        <header className="h-16 px-4 sm:px-6 border-b border-[#F7B733]/14 bg-[#121110] flex items-center justify-between gap-6">
+        <header className="h-[72px] px-4 sm:px-6 border-b border-white/[0.08] bg-[#0E0D0C]/95 backdrop-blur-md flex items-center justify-between gap-6">
           <Link href="/" className="shrink-0">
             <BrandMark restaurant={restaurant} size="sm" />
           </Link>
-          <div className="flex items-center gap-4 text-sm font-medium">
-            <Link href="/" className="text-[#A89F92] hover:text-[#F7B733] whitespace-nowrap">
+          <div className="flex items-center gap-6 text-[11px] uppercase tracking-[0.16em] font-medium">
+            <Link href="/" className="text-[#ABA295] hover:text-[#F4EFE6] transition-colors whitespace-nowrap">
               Site public
             </Link>
-            <Link href="/client" className="text-[#A89F92] hover:text-[#F7B733] whitespace-nowrap">
+            <Link href="/client" className="text-[#ABA295] hover:text-[#F4EFE6] transition-colors whitespace-nowrap">
               Commander
             </Link>
           </div>
         </header>
 
         <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
-          <div className="bg-[#1A1917] border border-[#F7B733]/14 rounded-2xl max-w-md w-full p-6 sm:p-8 space-y-6">
+          <div className="bg-[#151412] border border-white/[0.1] max-w-lg w-full p-6 sm:p-9 space-y-6 shadow-2xl shadow-black/50">
             {authMode === 'login' ? (
               <>
-                <div className="grid grid-cols-4 gap-1 p-1 bg-[#121110] rounded-xl border border-[#F7B733]/12">
+                <div className="grid grid-cols-2 sm:grid-cols-5 border-b border-white/[0.1] gap-y-1">
                   {ALL_ROLES.map((r) => {
                     const active = targetRole === r;
                     if (lockedRole) {
@@ -402,10 +402,10 @@ export function StaffPortal({
                         <Link
                           key={r}
                           href={ROLE_META[r].path}
-                          className={`min-h-[38px] rounded-lg text-xs font-medium flex items-center justify-center whitespace-nowrap transition-colors ${
+                          className={`min-h-[40px] px-2 text-[11px] uppercase tracking-[0.1em] border-b-2 -mb-px flex items-center justify-center whitespace-nowrap transition-colors ${
                             active
-                              ? 'bg-[#2A2723] text-[#F7B733] font-semibold'
-                              : 'text-[#A89F92] hover:text-[#F8F1E4]'
+                              ? 'border-[#F59B0A] text-[#F4EFE6] font-semibold'
+                              : 'border-transparent text-[#ABA295] hover:text-[#F4EFE6]'
                           }`}
                         >
                           {ROLE_LABELS[r]}
@@ -420,10 +420,10 @@ export function StaffPortal({
                           setLoginRole(r);
                           setLoginError(null);
                         }}
-                        className={`min-h-[38px] rounded-lg text-xs font-medium flex items-center justify-center whitespace-nowrap transition-colors cursor-pointer ${
+                        className={`min-h-[40px] px-2 text-[11px] uppercase tracking-[0.1em] border-b-2 -mb-px flex items-center justify-center whitespace-nowrap transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#2A2723] text-[#F7B733] font-semibold'
-                            : 'text-[#A89F92] hover:text-[#F8F1E4]'
+                            ? 'border-[#F59B0A] text-[#F4EFE6] font-semibold'
+                            : 'border-transparent text-[#ABA295] hover:text-[#F4EFE6]'
                         }`}
                       >
                         {ROLE_LABELS[r]}
@@ -432,14 +432,17 @@ export function StaffPortal({
                   })}
                 </div>
 
-                <div className="space-y-1">
-                  <div className="inline-flex items-center gap-2 text-xs text-[#A89F92]">
-                    <RoleIcon className="w-4 h-4" />
+                <div className="space-y-1.5">
+                  <div className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-[#ABA295]">
+                    <RoleIcon className="w-3.5 h-3.5 text-[#F59B0A]" />
                     <span className="font-mono-tabular">{ROLE_META[targetRole].path}</span>
                   </div>
-                  <h1 className="font-display font-semibold text-2xl text-[#F7B733]">
+                  <h1 className="font-display font-medium text-3xl text-[#F4EFE6]">
                     Se connecter
                   </h1>
+                  <p className="text-xs text-[#ABA295] leading-relaxed">
+                    {ROLE_META[targetRole].description}
+                  </p>
                 </div>
 
                 <form onSubmit={handleLogin} className="space-y-4">
@@ -482,8 +485,7 @@ export function StaffPortal({
                   <button
                     type="submit"
                     disabled={loginBusy}
-                    className="w-full min-h-[48px] rounded-full text-[#121110] text-sm font-semibold cursor-pointer disabled:opacity-60"
-                    style={{ backgroundColor: accent }}
+                    className="btn-gold w-full min-h-[48px] text-[11px] uppercase tracking-[0.18em] font-semibold cursor-pointer disabled:opacity-60"
                   >
                     {loginBusy ? 'Connexion…' : 'Se connecter'}
                   </button>
@@ -652,8 +654,7 @@ export function StaffPortal({
                   <button
                     type="submit"
                     disabled={setupBusy}
-                    className="w-full min-h-[48px] rounded-full text-[#121110] text-sm font-semibold cursor-pointer disabled:opacity-60"
-                    style={{ backgroundColor: accent }}
+                    className="btn-gold w-full min-h-[48px] text-[11px] uppercase tracking-[0.18em] font-semibold cursor-pointer disabled:opacity-60"
                   >
                     {setupBusy ? 'Création…' : 'Créer le compte'}
                   </button>
@@ -684,32 +685,31 @@ export function StaffPortal({
   // Blocage strict si un membre connecté tente d'ouvrir l'URL d'un autre poste
   if (roleMismatch && lockedRole) {
     return (
-      <div className="min-h-screen bg-[#121110] flex flex-col items-center justify-center p-6">
+      <div className="min-h-screen bg-[#0E0D0C] flex flex-col items-center justify-center p-6">
         <BrandThemeSync accentColor={accent} />
-        <div className="bg-[#1A1917] border border-[#F7B733]/18 rounded-2xl max-w-md w-full p-8 text-center space-y-5">
-          <div className="w-12 h-12 rounded-full bg-[#331819] border border-[#991B1B]/60 mx-auto flex items-center justify-center">
+        <div className="bg-[#151412] border border-white/[0.1] max-w-md w-full p-8 text-center space-y-5 shadow-2xl shadow-black/50">
+          <div className="w-12 h-12 bg-[#331819] border border-[#991B1B]/60 mx-auto flex items-center justify-center">
             <Lock className="w-5 h-5 text-[#FCA5A5]" />
           </div>
           <div className="space-y-2">
-            <h1 className="font-display font-semibold text-2xl text-[#F7B733]">
+            <h1 className="font-display font-medium text-2xl text-[#F4EFE6]">
               Accès réservé au poste {ROLE_LABELS[lockedRole]}
             </h1>
-            <p className="text-sm text-[#A89F92] leading-relaxed">
-              Vous êtes actuellement connecté en tant que <strong className="text-[#F8F1E4]">{user.fullName}</strong> ({ROLE_LABELS[user.role]}). Pour ouvrir l’interface {ROLE_LABELS[lockedRole]}, déconnectez-vous puis utilisez un compte {ROLE_LABELS[lockedRole]}.
+            <p className="text-sm text-[#ABA295] leading-relaxed">
+              Vous êtes actuellement connecté en tant que <strong className="text-[#F4EFE6]">{user.fullName}</strong> ({ROLE_LABELS[user.role]}). Pour ouvrir l’interface {ROLE_LABELS[lockedRole]}, déconnectez-vous puis utilisez un compte {ROLE_LABELS[lockedRole]}.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <Link
               href={ROLE_META[user.role].path}
-              className="flex-1 min-h-[44px] px-4 rounded-full text-[#121110] text-sm font-semibold inline-flex items-center justify-center"
-              style={{ backgroundColor: accent }}
+              className="btn-gold flex-1 min-h-[44px] px-4 text-[11px] uppercase tracking-[0.16em] font-semibold inline-flex items-center justify-center"
             >
               Mon espace ({ROLE_LABELS[user.role]})
             </Link>
             <button
               type="button"
               onClick={clearSession}
-              className="flex-1 min-h-[44px] px-4 rounded-full border border-[#F7B733]/25 text-sm font-medium text-[#EFEAE2] hover:bg-white/5 cursor-pointer"
+              className="flex-1 min-h-[44px] px-4 border border-white/[0.16] text-[11px] uppercase tracking-[0.16em] font-medium text-[#F4EFE6] hover:border-white/40 transition-colors cursor-pointer"
             >
               Changer de compte
             </button>
@@ -736,11 +736,7 @@ export function StaffPortal({
     roleBadgeCounts[r] > 0 ? `${ROLE_LABELS[r]} (${roleBadgeCounts[r]})` : ROLE_LABELS[r];
 
   return (
-    <div
-      className={`min-h-screen transition-colors ${
-        isKitchenDark ? 'bg-[#121110] text-[#EFEAE2]' : 'bg-[#121110] text-[#F7B733]'
-      }`}
-    >
+    <div className="min-h-screen bg-[#0E0D0C] text-[#F4EFE6]">
       <BrandThemeSync accentColor={accent} />
       <ConnectionBanner
         sseConnected={sseConnected}
@@ -752,29 +748,23 @@ export function StaffPortal({
       />
 
       {/* En-tête personnel 3 zones */}
-      <header
-        className={`no-print sticky top-0 z-30 border-b backdrop-blur-md ${
-          isKitchenDark
-            ? 'bg-[#121110]/92 border-[#F7B733]/14'
-            : 'bg-[#121110]/92 border-[#F7B733]/14'
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
+      <header className="no-print sticky top-0 z-30 border-b border-white/[0.08] bg-[#0E0D0C]/95 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-[72px] flex items-center justify-between gap-6">
           <Link href="/" className="shrink-0">
             <BrandMark restaurant={restaurant} size="sm" inverted={isKitchenDark} />
           </Link>
 
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
+          <nav className="hidden md:flex items-center gap-7 text-[11px] uppercase tracking-[0.16em] font-medium">
             {user.role === 'gerant' && !lockedRole ? (
               ALL_ROLES.map((r) => (
                 <button
                   key={r}
                   type="button"
                   onClick={() => setActiveView(r)}
-                  className={`whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  className={`py-1.5 border-b-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     activeView === r
-                      ? 'text-[#F7B733] underline underline-offset-8'
-                      : 'text-[#A89F92] hover:text-[#F7B733]'
+                      ? 'text-[#F4EFE6] border-[#F59B0A] font-semibold'
+                      : 'text-[#ABA295] border-transparent hover:text-[#F4EFE6]'
                   }`}
                 >
                   {roleLabelWithCount(r)}
@@ -785,24 +775,24 @@ export function StaffPortal({
                 <Link
                   key={r}
                   href={ROLE_META[r].path}
-                  className={`whitespace-nowrap shrink-0 transition-colors ${
+                  className={`py-1.5 border-b-2 whitespace-nowrap shrink-0 transition-colors ${
                     effectiveView === r
-                      ? 'text-[#F7B733] underline underline-offset-8'
-                      : 'text-[#A89F92] hover:text-[#F7B733]'
+                      ? 'text-[#F4EFE6] border-[#F59B0A] font-semibold'
+                      : 'text-[#ABA295] border-transparent hover:text-[#F4EFE6]'
                   }`}
                 >
                   {roleLabelWithCount(r)}
                 </Link>
               ))
             ) : (
-              <span className="text-[#F7B733]">
+              <span className="text-[#F59B0A]">
                 Poste {ROLE_LABELS[user.role]}
               </span>
             )}
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <span className={`hidden sm:inline text-xs ${isKitchenDark ? 'text-[#A8A29E]' : 'text-[#A89F92]'}`}>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="hidden sm:inline text-xs text-[#ABA295] mr-1">
               {user.fullName}
             </span>
             <button
@@ -812,43 +802,34 @@ export function StaffPortal({
                 loadStaffData();
               }}
               aria-label="Actualiser"
-              className={`min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center border cursor-pointer ${
-                isKitchenDark
-                  ? 'border-white/15 hover:bg-white/10 text-white'
-                  : 'border-[#F7B733]/14 hover:bg-[#22201D] text-[#F7B733]'
-              }`}
+              className="h-10 w-10 border border-white/[0.12] hover:border-white/35 text-[#ABA295] hover:text-[#F4EFE6] flex items-center justify-center transition-colors cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={clearSession}
-              className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border cursor-pointer whitespace-nowrap ${
-                isKitchenDark
-                  ? 'border-white/15 hover:bg-white/10 text-white'
-                  : 'border-[#F7B733]/14 hover:bg-[#22201D] text-[#F7B733]'
-              }`}
+              className="h-10 px-3.5 text-[11px] uppercase tracking-[0.14em] font-medium inline-flex items-center gap-1.5 border border-white/[0.12] hover:border-white/35 text-[#F4EFE6] transition-colors cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-3.5 h-3.5" />
-              Déconnexion
+              <span className="hidden sm:inline">Déconnexion</span>
             </button>
           </div>
         </div>
 
         {/* Sélecteur mobile pour le gérant uniquement */}
         {user.role === 'gerant' && (
-          <div className="md:hidden px-4 pb-2.5 flex gap-2 overflow-x-auto">
+          <div className="md:hidden px-4 pb-2.5 flex gap-2 overflow-x-auto border-t border-white/[0.06] pt-2">
             {ALL_ROLES.map((r) =>
               lockedRole ? (
                 <Link
                   key={r}
                   href={ROLE_META[r].path}
-                  className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold flex items-center whitespace-nowrap shrink-0 border ${
+                  className={`min-h-[36px] px-3.5 text-[11px] uppercase tracking-[0.12em] font-medium flex items-center whitespace-nowrap shrink-0 border transition-colors ${
                     effectiveView === r
-                      ? 'text-[#121110] border-transparent'
-                      : 'border-[#F7B733]/14 bg-[#1A1917] text-[#EFEAE2]'
+                      ? 'btn-gold border-transparent font-semibold'
+                      : 'border-white/[0.12] bg-[#151412] text-[#ABA295]'
                   }`}
-                  style={effectiveView === r ? { backgroundColor: accent } : undefined}
                 >
                   {roleLabelWithCount(r)}
                 </Link>
@@ -857,12 +838,11 @@ export function StaffPortal({
                   key={r}
                   type="button"
                   onClick={() => setActiveView(r)}
-                  className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer border ${
+                  className={`min-h-[36px] px-3.5 text-[11px] uppercase tracking-[0.12em] font-medium whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
                     activeView === r
-                      ? 'text-[#121110] border-transparent'
-                      : 'border-[#F7B733]/14 bg-[#1A1917] text-[#EFEAE2]'
+                      ? 'btn-gold border-transparent font-semibold'
+                      : 'border-white/[0.12] bg-[#151412] text-[#ABA295]'
                   }`}
-                  style={activeView === r ? { backgroundColor: accent } : undefined}
                 >
                   {roleLabelWithCount(r)}
                 </button>

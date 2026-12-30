@@ -320,10 +320,13 @@ export function CashierView({
   return (
     <div className="space-y-6">
       {/* En-tête caisse */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div>
-          <h1 className="font-display font-bold text-2xl text-[#F7B733]">Caisse & reçus</h1>
-          <p className="text-sm text-[#A89F92] mt-0.5">
+          <p className="text-[10px] uppercase tracking-[0.26em] text-[#F59B0A] mb-1">
+            Encaissement & clôture
+          </p>
+          <h1 className="font-display font-medium text-3xl text-[#F4EFE6]">Caisse & reçus</h1>
+          <p className="text-sm text-[#ABA295] mt-1">
             Reliée en direct aux commandes clients, au service, à la cuisine et aux rapports gérant
             {restaurant.currency === 'USD' && rateFc > 0
               ? ` · Taux : 1 $ = ${rateFc.toLocaleString('fr-FR')} FC`
@@ -333,7 +336,7 @@ export function CashierView({
         <button
           type="button"
           onClick={openClosingModal}
-          className="min-h-[44px] px-4 rounded-xl bg-[#2A2723] text-[#F7B733] border border-[#F7B733]/25 text-sm font-semibold inline-flex items-center gap-2 hover:bg-[#36322D] cursor-pointer whitespace-nowrap"
+          className="btn-gold min-h-[44px] px-5 text-[11px] uppercase tracking-[0.16em] font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
         >
           <Calculator className="w-4 h-4" />
           Clôturer la journée
@@ -341,34 +344,34 @@ export function CashierView({
       </div>
 
       {/* Résumé temps réel de la journée */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-[#1A1917] border border-[#F7B733]/14 rounded-2xl p-4 space-y-1">
-          <div className="text-xs text-[#A89F92]">Encaissé aujourd’hui</div>
-          <div className="font-mono-tabular font-bold text-xl text-[#F7B733]">
+      <div className="grid grid-cols-2 lg:grid-cols-4 border border-white/[0.08] bg-[#151412] divide-y lg:divide-y-0 lg:divide-x divide-white/[0.08]">
+        <div className="p-5 space-y-1">
+          <div className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">Encaissé aujourd’hui</div>
+          <div className="font-mono-tabular font-semibold text-2xl text-[#F59B0A]">
             {formatMoney(todayStats.total, restaurant.currency)}
           </div>
-          <div className="text-xs text-[#A89F92]">
+          <div className="text-xs text-[#7E766B]">
             {todayStats.count} payée{todayStats.count > 1 ? 's' : ''}
             {totalFc ? ` · ${totalFc}` : ''}
           </div>
         </div>
 
-        <div className="bg-[#1A1917] border border-[#F7B733]/14 rounded-2xl p-4 space-y-1">
-          <div className="text-xs text-[#A89F92]">Espèces en caisse</div>
-          <div className="font-mono-tabular font-bold text-xl text-[#EFEAE2]">
+        <div className="p-5 space-y-1 border-l border-white/[0.08] lg:border-l-0">
+          <div className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">Espèces en caisse</div>
+          <div className="font-mono-tabular font-semibold text-2xl text-[#F4EFE6]">
             {formatMoney(todayStats.cash, restaurant.currency)}
           </div>
-          <div className="text-xs text-[#A89F92]">
+          <div className="text-xs text-[#7E766B]">
             {cashFc || 'Tiroir espèces du jour'}
           </div>
         </div>
 
-        <div className="bg-[#1A1917] border border-[#F7B733]/14 rounded-2xl p-4 space-y-1">
-          <div className="text-xs text-[#A89F92]">Mobile Money vérifié</div>
-          <div className="font-mono-tabular font-bold text-xl text-[#EFEAE2]">
+        <div className="p-5 space-y-1">
+          <div className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">Mobile Money vérifié</div>
+          <div className="font-mono-tabular font-semibold text-2xl text-[#F4EFE6]">
             {formatMoney(todayStats.mobile, restaurant.currency)}
           </div>
-          <div className="text-xs text-[#A89F92] truncate">
+          <div className="text-xs text-[#7E766B] truncate">
             {todayStats.mobile > 0
               ? (Object.entries(MOBILE_MONEY_LABELS) as [MobileMoneyProvider, string][])
                   .filter(([k]) => todayStats.mobileByProvider[k] > 0)
@@ -378,12 +381,12 @@ export function CashierView({
           </div>
         </div>
 
-        <div className="bg-[#1A1917] border border-[#F59B0A]/25 rounded-2xl p-4 space-y-1">
-          <div className="text-xs text-[#A89F92]">Reste à encaisser</div>
-          <div className="font-mono-tabular font-bold text-xl text-[#F7B733]">
+        <div className="p-5 space-y-1 border-l border-white/[0.08] lg:border-l-0">
+          <div className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">Reste à encaisser</div>
+          <div className="font-mono-tabular font-semibold text-2xl text-[#F59B0A]">
             {formatMoney(pipelineCounts.pendingTotal, restaurant.currency)}
           </div>
-          <div className="text-xs text-[#A89F92]">
+          <div className="text-xs text-[#7E766B]">
             {pipelineCounts.readyOrServed} prête(s)/servie(s) · {pipelineCounts.inKitchen} cuisine
             {pendingFc ? ` · ${pendingFc}` : ''}
           </div>
@@ -391,13 +394,15 @@ export function CashierView({
       </div>
 
       {/* Onglets + filtres + recherche */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-[#1A1917] border border-[#F7B733]/12 rounded-xl w-fit">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-white/[0.08] pb-3">
+        <div className="flex items-center gap-6">
           <button
             type="button"
             onClick={() => setTab('encaisser')}
-            className={`min-h-[40px] px-4 rounded-lg text-sm font-medium cursor-pointer whitespace-nowrap ${
-              tab === 'encaisser' ? 'bg-[#2A2723] text-[#F7B733] shadow-sm' : 'text-[#A89F92] hover:text-[#EFEAE2]'
+            className={`pb-2.5 text-[11px] uppercase tracking-[0.16em] border-b-2 -mb-[13px] cursor-pointer whitespace-nowrap transition-colors ${
+              tab === 'encaisser'
+                ? 'border-[#F59B0A] text-[#F4EFE6] font-semibold'
+                : 'border-transparent text-[#ABA295] hover:text-[#F4EFE6]'
             }`}
           >
             À encaisser ({pipelineCounts.payableCount})
@@ -405,25 +410,27 @@ export function CashierView({
           <button
             type="button"
             onClick={() => setTab('historique')}
-            className={`min-h-[40px] px-4 rounded-lg text-sm font-medium cursor-pointer whitespace-nowrap ${
-              tab === 'historique' ? 'bg-[#2A2723] text-[#F7B733] shadow-sm' : 'text-[#A89F92] hover:text-[#EFEAE2]'
+            className={`pb-2.5 text-[11px] uppercase tracking-[0.16em] border-b-2 -mb-[13px] cursor-pointer whitespace-nowrap transition-colors ${
+              tab === 'historique'
+                ? 'border-[#F59B0A] text-[#F4EFE6] font-semibold'
+                : 'border-transparent text-[#ABA295] hover:text-[#F4EFE6]'
             }`}
           >
             Historique ({pipelineCounts.historyCount})
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 p-1 bg-[#1A1917] border border-[#F7B733]/12 rounded-xl overflow-x-auto max-w-full">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-4 overflow-x-auto max-w-full">
             {(['all', 'sur_place', 'a_emporter', 'livraison'] as const).map((key) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setFulfillmentFilter(key)}
-                className={`min-h-[34px] px-3 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer ${
+                className={`text-[11px] uppercase tracking-[0.12em] whitespace-nowrap cursor-pointer transition-colors ${
                   fulfillmentFilter === key
-                    ? 'bg-[#2A2723] text-[#F7B733]'
-                    : 'text-[#A89F92] hover:text-[#EFEAE2]'
+                    ? 'text-[#F59B0A] font-semibold'
+                    : 'text-[#ABA295] hover:text-[#F4EFE6]'
                 }`}
               >
                 {FULFILLMENT_LABELS[key]}
@@ -431,14 +438,14 @@ export function CashierView({
             ))}
           </div>
 
-          <div className="relative flex-1 sm:flex-none sm:w-60">
-            <Search className="w-4 h-4 text-[#A89F92] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative flex-1 sm:flex-none sm:w-56">
+            <Search className="w-3.5 h-3.5 text-[#ABA295] absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Code, table, client, tél…"
-              className="w-full min-h-[40px] pl-9 pr-3 rounded-xl bg-[#1A1917] border border-[#F7B733]/16 text-xs text-[#EFEAE2] placeholder:text-[#7D766B] focus:outline-none focus:border-[#F59B0A]"
+              className="w-full h-9 pl-6 pr-2 bg-transparent border-b border-white/20 text-xs text-[#F4EFE6] placeholder:text-[#7E766B] focus:outline-none focus:border-[#F59B0A]"
             />
           </div>
         </div>

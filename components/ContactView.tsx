@@ -15,8 +15,8 @@ export function ContactView({ restaurant }: { restaurant: RestaurantConfig }) {
     : 'https://wa.me/243999909365';
 
   return (
-    <section className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20 space-y-14">
-      <div className="space-y-4 border-b border-white/10 pb-8">
+    <section className="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24 space-y-16">
+      <div className="space-y-4 border-b border-white/[0.09] pb-9">
         <StrokeRevealHeading
           key={`contact-heading-${lang}`}
           as="h1"
@@ -24,40 +24,40 @@ export function ContactView({ restaurant }: { restaurant: RestaurantConfig }) {
           eyebrow={t.contact.eyebrow}
           accentColor={accent}
           lines={[t.contact.title]}
-          className="text-4xl sm:text-5xl leading-[1.08]"
+          className="text-4xl sm:text-5xl lg:text-[3.5rem] leading-[1.06]"
         />
-        <p className="text-sm sm:text-base text-[#B5AEA2] max-w-2xl leading-relaxed">
+        <p className="text-sm sm:text-base text-[#ABA295] max-w-2xl leading-relaxed">
           {t.contact.subtitle}
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
         <div className="lg:col-span-5 space-y-6">
-          <div className="bg-[#151514] border border-white/12 p-6 space-y-5 text-sm">
-            <div className="flex items-start gap-3">
-              <MapPin className="w-5 h-5 shrink-0 mt-0.5" style={{ color: accent }} />
+          <div className="bg-[#151412] border border-white/[0.09] p-7 sm:p-8 space-y-6 text-sm">
+            <div className="flex items-start gap-3.5">
+              <MapPin className="w-4 h-4 shrink-0 mt-1" style={{ color: accent }} />
               <div>
-                <div className="text-[11px] uppercase tracking-[0.16em] text-[#9E9689] mb-1">
+                <div className="text-[10px] uppercase tracking-[0.2em] text-[#8E877B] mb-1">
                   {t.contact.addressLabel}
                 </div>
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${restaurant.name}, ${restaurant.address}`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[#F5F2EC] hover:underline underline-offset-4 leading-relaxed inline-block"
+                  className="text-[#F4EFE6] hover:underline underline-offset-4 leading-relaxed inline-block"
                 >
                   {restaurant.address}
                 </a>
               </div>
             </div>
 
-            <div className="flex items-start gap-3">
-              <Phone className="w-5 h-5 shrink-0 mt-0.5" style={{ color: accent }} />
+            <div className="flex items-start gap-3.5">
+              <Phone className="w-4 h-4 shrink-0 mt-1" style={{ color: accent }} />
               <div>
-                <div className="text-[11px] uppercase tracking-[0.16em] text-[#9E9689] mb-1">
+                <div className="text-[10px] uppercase tracking-[0.2em] text-[#8E877B] mb-1">
                   {t.contact.phonesLabel}
                 </div>
-                <div className="font-mono-tabular text-[#F5F2EC] space-y-0.5">
+                <div className="font-mono-tabular text-[#F4EFE6] space-y-0.5">
                   <div>{restaurant.phone}</div>
                   {restaurant.secondaryPhone && <div>{restaurant.secondaryPhone}</div>}
                 </div>
@@ -65,13 +65,13 @@ export function ContactView({ restaurant }: { restaurant: RestaurantConfig }) {
             </div>
 
             {restaurant.email && (
-              <div className="flex items-start gap-3">
-                <Mail className="w-5 h-5 shrink-0 mt-0.5" style={{ color: accent }} />
+              <div className="flex items-start gap-3.5">
+                <Mail className="w-4 h-4 shrink-0 mt-1" style={{ color: accent }} />
                 <div>
-                  <div className="text-[11px] uppercase tracking-[0.16em] text-[#9E9689] mb-1">
+                  <div className="text-[10px] uppercase tracking-[0.2em] text-[#8E877B] mb-1">
                     {t.contact.emailLabel}
                   </div>
-                  <a href={`mailto:${restaurant.email}`} className="text-[#F5F2EC] hover:underline">
+                  <a href={`mailto:${restaurant.email}`} className="text-[#F4EFE6] hover:underline">
                     {restaurant.email}
                   </a>
                 </div>
@@ -79,17 +79,17 @@ export function ContactView({ restaurant }: { restaurant: RestaurantConfig }) {
             )}
 
             {restaurant.instagramUrl && (
-              <div className="flex items-start gap-3">
-                <Instagram className="w-5 h-5 shrink-0 mt-0.5" style={{ color: accent }} />
+              <div className="flex items-start gap-3.5">
+                <Instagram className="w-4 h-4 shrink-0 mt-1" style={{ color: accent }} />
                 <div>
-                  <div className="text-[11px] uppercase tracking-[0.16em] text-[#9E9689] mb-1">
+                  <div className="text-[10px] uppercase tracking-[0.2em] text-[#8E877B] mb-1">
                     Instagram
                   </div>
                   <a
                     href={restaurant.instagramUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[#F5F2EC] hover:underline"
+                    className="text-[#F4EFE6] hover:underline"
                   >
                     {restaurant.instagramHandle || '@jemis_cuisine'}
                   </a>
@@ -98,17 +98,17 @@ export function ContactView({ restaurant }: { restaurant: RestaurantConfig }) {
             )}
 
             {restaurant.facebookUrl && (
-              <div className="flex items-start gap-3">
-                <Facebook className="w-5 h-5 shrink-0 mt-0.5" style={{ color: accent }} />
+              <div className="flex items-start gap-3.5">
+                <Facebook className="w-4 h-4 shrink-0 mt-1" style={{ color: accent }} />
                 <div>
-                  <div className="text-[11px] uppercase tracking-[0.16em] text-[#9E9689] mb-1">
+                  <div className="text-[10px] uppercase tracking-[0.2em] text-[#8E877B] mb-1">
                     Facebook
                   </div>
                   <a
                     href={restaurant.facebookUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[#F5F2EC] hover:underline"
+                    className="text-[#F4EFE6] hover:underline"
                   >
                     Jemis Cuisine
                   </a>
@@ -121,24 +121,24 @@ export function ContactView({ restaurant }: { restaurant: RestaurantConfig }) {
                 href={waHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-editorial min-h-[44px] w-full px-5 inline-flex items-center justify-center gap-2 text-xs uppercase tracking-[0.16em] font-medium"
+                className="btn-gold h-11 w-full px-5 inline-flex items-center justify-center gap-2 text-[11px] uppercase tracking-[0.18em] font-semibold"
               >
-                <MessageCircle className="w-4 h-4 relative z-10" />
+                <MessageCircle className="w-4 h-4" />
                 <span>{t.contact.whatsappBtn}</span>
               </a>
             </div>
           </div>
 
-          <div className="bg-[#151514] border border-white/12 p-6 space-y-3">
-            <div className="flex items-center gap-2 text-xs uppercase tracking-[0.16em] text-[#F5F2EC]">
+          <div className="bg-[#151412] border border-white/[0.09] p-7 space-y-4">
+            <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-[#F4EFE6]">
               <Clock className="w-4 h-4" style={{ color: accent }} />
               {t.contact.hoursTitle}
             </div>
-            <div className="divide-y divide-white/8 text-xs">
+            <div className="divide-y divide-white/[0.07] text-xs">
               {(restaurant.hours || []).map((h) => (
-                <div key={h.label} className="py-2 flex justify-between gap-4">
-                  <span className="text-[#A8A095]">{h.label}</span>
-                  <span className="font-mono-tabular text-[#F5F2EC]">{h.value}</span>
+                <div key={h.label} className="py-2.5 flex justify-between gap-4">
+                  <span className="text-[#ABA295]">{h.label}</span>
+                  <span className="font-mono-tabular text-[#F4EFE6]">{h.value}</span>
                 </div>
               ))}
             </div>
@@ -146,16 +146,18 @@ export function ContactView({ restaurant }: { restaurant: RestaurantConfig }) {
         </div>
 
         <div className="lg:col-span-7 space-y-8">
-          <div className="space-y-3">
-            <h2 className="font-display text-2xl text-[#F5F2EC]">{t.contact.sendMessageTitle}</h2>
+          <div className="space-y-4">
+            <h2 className="font-display text-3xl text-[#F4EFE6] headline-balance">
+              {t.contact.sendMessageTitle}
+            </h2>
             <InquiryForm type="contact" accentColor={accent} />
           </div>
 
-          <div className="bg-[#151514] border border-white/12 overflow-hidden">
-            <div className="px-5 py-3 border-b border-white/10 text-xs uppercase tracking-[0.16em] text-[#C9C2B6]">
+          <div className="bg-[#151412] border border-white/[0.09] overflow-hidden">
+            <div className="px-6 py-3.5 border-b border-white/[0.08] text-[10px] uppercase tracking-[0.2em] text-[#C9C0B3]">
               {t.contact.mapTitle}
             </div>
-            <div className="aspect-[16/9] w-full bg-[#1C1B19]">
+            <div className="aspect-[16/9] w-full bg-[#1A1816]">
               <iframe
                 title={
                   lang === 'en'

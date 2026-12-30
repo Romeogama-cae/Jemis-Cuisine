@@ -18,8 +18,8 @@ export function BrandMark({ restaurant, size = 'md' }: BrandMarkProps) {
     .map((w) => w[0]?.toUpperCase() || '')
     .join('');
 
-  const dim = size === 'sm' ? 'h-12 w-auto text-[11px]' : 'h-16 w-auto text-xs';
-  const fallbackDim = size === 'sm' ? 'h-10 w-10 text-[11px]' : 'h-12 w-12 text-xs';
+  const dim = size === 'sm' ? 'h-11 w-auto text-[11px]' : 'h-14 w-auto text-xs';
+  const fallbackDim = size === 'sm' ? 'h-9 w-9 text-[11px]' : 'h-11 w-11 text-xs';
 
   if (restaurant.logoUrl && !imgError) {
     return (

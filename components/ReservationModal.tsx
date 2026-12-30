@@ -186,20 +186,20 @@ export function ReservationFormFields({
           </div>
         </div>
 
-        <div className="border border-white/12 bg-[#111111] p-4 text-xs text-[#B5AEA2] leading-relaxed">
-          <strong className="text-[#F5F2EC]">{t.reservation.importantLabel}</strong>{' '}
+        <div className="border-l-2 border-white/20 bg-[#0E0D0C] px-4 py-3.5 text-xs text-[#ABA295] leading-relaxed">
+          <strong className="text-[#F4EFE6]">{t.reservation.importantLabel}</strong>{' '}
           {t.reservation.importantBody1}{' '}
-          <span className="font-mono-tabular text-[#F5F2EC]">
+          <span className="font-mono-tabular text-[#F4EFE6]">
             {confirmed.customerPhone}
           </span>
           . {t.reservation.importantBody2}{' '}
-          <span className="font-mono-tabular text-[#F5F2EC]">
+          <span className="font-mono-tabular text-[#F4EFE6]">
             {restaurantPhone}
           </span>
           .
         </div>
 
-        <div className="border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-200 leading-relaxed">
+        <div className="border-l-2 border-[#F59B0A] bg-[#F59B0A]/[0.07] px-4 py-3 text-xs text-[#F4EFE6]/90 leading-relaxed">
           {confirmed.paymentChoice === 'express'
             ? t.reservation.voucherNoticeExpress
             : t.reservation.voucherNoticeConfirmed}
@@ -212,9 +212,9 @@ export function ReservationFormFields({
               resetForm();
               onDone?.();
             }}
-            className="btn-editorial min-h-[44px] px-7 text-xs uppercase tracking-[0.18em] font-medium cursor-pointer"
+            className="btn-gold min-h-[44px] px-7 text-[11px] uppercase tracking-[0.18em] font-semibold cursor-pointer"
           >
-            <span>{t.reservation.newRequest}</span>
+            {t.reservation.newRequest}
           </button>
         </div>
       </div>
@@ -416,19 +416,19 @@ export function ReservationFormFields({
                   idempotencyRef.current = null;
                   setPaymentChoice(opt.value);
                 }}
-                className={`w-full text-left border p-3 transition-colors cursor-pointer flex items-start gap-3 ${
+                className={`w-full text-left border p-3.5 transition-all cursor-pointer flex items-start gap-3 ${
                   active
-                    ? 'border-[#F59B0A] bg-[#F59B0A]/12 text-[#F5F2EC]'
-                    : 'border-white/15 bg-[#111111] text-[#C9C2B6] hover:border-white/35'
+                    ? 'border-[#F59B0A] bg-[#F59B0A]/[0.1] text-[#F4EFE6]'
+                    : 'border-white/[0.1] bg-[#0E0D0C] text-[#ABA295] hover:border-white/30'
                 }`}
               >
                 <Icon
                   className="w-4 h-4 shrink-0 mt-0.5"
-                  style={{ color: active ? accentColor : '#8E877B' }}
+                  style={{ color: active ? accentColor : '#7E766B' }}
                 />
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#F5F2EC]">{opt.title}</div>
-                  <div className="text-[11px] text-[#A89F92] mt-0.5 leading-snug">{opt.desc}</div>
+                  <div className="text-xs font-semibold text-[#F4EFE6]">{opt.title}</div>
+                  <div className="text-[11px] text-[#ABA295] mt-0.5 leading-snug">{opt.desc}</div>
                 </div>
               </button>
             );
@@ -466,21 +466,19 @@ export function ReservationFormFields({
       )}
 
       <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <span className="text-[11px] text-[#8E877B]">
+        <span className="text-[11px] text-[#7E766B]">
           {t.reservation.manualValidationNote}
         </span>
         <button
           type="submit"
           disabled={submitting}
-          className="btn-editorial min-h-[46px] px-7 text-xs uppercase tracking-[0.18em] font-medium disabled:opacity-60 cursor-pointer shrink-0"
+          className="btn-gold min-h-[46px] px-7 text-[11px] uppercase tracking-[0.18em] font-semibold disabled:opacity-60 cursor-pointer shrink-0"
         >
-          <span>
-            {submitting
-              ? t.reservation.submitting
-              : isAuthenticated
-              ? t.reservation.submit
-              : t.reservation.signInToReserve}
-          </span>
+          {submitting
+            ? t.reservation.submitting
+            : isAuthenticated
+            ? t.reservation.submit
+            : t.reservation.signInToReserve}
         </button>
       </div>
     </form>
@@ -519,17 +517,17 @@ export function ReservationModal({
             exit={{ opacity: 0, y: 18, scale: 0.98 }}
             transition={{ duration: 0.3, ease: EDITORIAL_EASE }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-lg bg-[#141413] border border-white/15 text-[#F5F2EC] max-h-[92vh] flex flex-col overflow-hidden"
+            className="w-full sm:max-w-lg bg-[#151412] border border-white/[0.12] text-[#F4EFE6] max-h-[92vh] flex flex-col overflow-hidden shadow-2xl shadow-black/60"
           >
-            <div className="px-6 py-5 border-b border-white/10 flex items-center justify-between gap-4">
+            <div className="px-6 py-5 border-b border-white/[0.08] flex items-center justify-between gap-4">
               <div>
                 <p
-                  className="text-[11px] uppercase tracking-[0.2em]"
+                  className="text-[10px] uppercase tracking-[0.26em] font-medium"
                   style={{ color: accentColor }}
                 >
                   {restaurantName}
                 </p>
-                <h2 className="font-display font-medium text-2xl text-[#F5F2EC] mt-0.5">
+                <h2 className="font-display font-medium text-2xl text-[#F4EFE6] mt-1">
                   {t.reservation.title}
                 </h2>
               </div>
@@ -537,7 +535,7 @@ export function ReservationModal({
                 type="button"
                 aria-label={t.reservation.close}
                 onClick={onClose}
-                className="h-10 w-10 border border-white/15 flex items-center justify-center text-[#C9C2B6] hover:text-[#F5F2EC] hover:border-white/40 transition-colors cursor-pointer"
+                className="h-10 w-10 border border-white/[0.12] flex items-center justify-center text-[#ABA295] hover:text-[#F4EFE6] hover:border-white/35 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

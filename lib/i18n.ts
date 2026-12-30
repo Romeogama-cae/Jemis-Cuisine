@@ -205,6 +205,13 @@ export interface Translations {
     backToCart: string;
     confirmAndSendOrder: string;
     tableRequiredError: string;
+    tableBannerStep: string;
+    tableBannerClose: string;
+    waitingItemLabel: string;
+    waitingItemNone: string;
+    waitingItemHint: string;
+    waitingItemNote: string;
+    waitingItemIncluded: string;
     driverContactTitle: string;
     driverWaiting: string;
     driverEnRoute: string;
@@ -616,6 +623,13 @@ const FR: Translations = {
     backToCart: 'Retour au panier',
     confirmAndSendOrder: 'Valider la table et commander',
     tableRequiredError: 'Veuillez sélectionner votre table pour valider la commande sur place.',
+    tableBannerStep: 'Étape 2 / 2 · Choix de votre table',
+    tableBannerClose: 'Fermer le choix de la table',
+    waitingItemLabel: 'Un truc en attendant ? (optionnel)',
+    waitingItemNone: '— Aucun (passer directement aux plats)',
+    waitingItemHint: 'L’article sélectionné sera servi en priorité et intégré à votre facture.',
+    waitingItemNote: 'À servir en attendant',
+    waitingItemIncluded: 'Inclus sur la facture',
     driverContactTitle: 'Contact avec votre livreur',
     driverWaiting: 'En attente de prise en charge par un livreur.',
     driverEnRoute: 'Votre livreur est en route avec votre commande.',
@@ -1044,6 +1058,13 @@ const EN: Translations = {
     backToCart: 'Back to cart',
     confirmAndSendOrder: 'Confirm table & place order',
     tableRequiredError: 'Please select your table to confirm your dine-in order.',
+    tableBannerStep: 'Step 2 / 2 · Choose your table',
+    tableBannerClose: 'Close table selection',
+    waitingItemLabel: 'Something while you wait? (optional)',
+    waitingItemNone: '— None (go straight to dishes)',
+    waitingItemHint: 'Your selected item will be served promptly and added to your invoice.',
+    waitingItemNote: 'Serve while waiting',
+    waitingItemIncluded: 'Included on invoice',
     driverContactTitle: 'Delivery driver contact',
     driverWaiting: 'Waiting for a driver to pick up your order.',
     driverEnRoute: 'Your driver is on the way with your order.',

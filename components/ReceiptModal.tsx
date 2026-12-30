@@ -17,19 +17,19 @@ export function ReceiptModal({ order, restaurant, onClose, title, lang = 'fr' }:
   const isEn = lang === 'en';
   const heading = title || (isEn ? 'Invoice / Receipt' : 'Aperçu du reçu');
   return (
-    <div className="fixed inset-0 z-[120] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-sm w-full border border-[#E6E2DC] shadow-xl overflow-hidden flex flex-col max-h-[92vh]">
-        <div className="no-print flex items-center justify-between px-5 py-3.5 border-b border-[#E6E2DC]">
-          <h3 className="font-display font-semibold text-base text-[#171614]">
+    <div className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white max-w-sm w-full border border-[#D8D2C8] shadow-2xl shadow-black/50 overflow-hidden flex flex-col max-h-[92vh]">
+        <div className="no-print flex items-center justify-between px-5 py-4 border-b border-[#E6E2DC] bg-[#FAF8F4]">
+          <h3 className="font-display font-medium text-lg text-[#171614]">
             {heading}
           </h3>
           <button
             type="button"
             onClick={onClose}
             aria-label={isEn ? 'Close' : 'Fermer'}
-            className="min-h-[40px] min-w-[40px] rounded-lg flex items-center justify-center text-[#645F57] hover:bg-[#F3F1ED] cursor-pointer"
+            className="h-9 w-9 border border-[#D8D2C8] flex items-center justify-center text-[#5C554C] hover:text-[#171614] hover:border-[#171614] transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -189,18 +189,18 @@ export function ReceiptModal({ order, restaurant, onClose, title, lang = 'fr' }:
           </div>
         </div>
 
-        <div className="no-print p-4 border-t border-[#E6E2DC] flex items-center gap-3">
+        <div className="no-print p-4 border-t border-[#E6E2DC] bg-[#FAF8F4] flex items-center gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 min-h-[44px] px-4 rounded-full border border-[#C7C1B8] text-sm font-medium text-[#171614] hover:bg-[#F3F1ED] cursor-pointer"
+            className="flex-1 min-h-[44px] px-4 border border-[#C7C1B8] text-[11px] uppercase tracking-[0.16em] font-medium text-[#171614] hover:bg-[#EFEAE2] transition-colors cursor-pointer"
           >
             {isEn ? 'Close' : 'Fermer'}
           </button>
           <button
             type="button"
             onClick={() => window.print()}
-            className="flex-1 min-h-[44px] px-4 rounded-full text-sm font-semibold text-[#121110] inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="flex-1 min-h-[44px] px-4 text-[11px] uppercase tracking-[0.16em] font-semibold text-[#121110] inline-flex items-center justify-center gap-2 transition-opacity hover:opacity-90 cursor-pointer"
             style={{ backgroundColor: restaurant.accentColor || '#F59B0A' }}
           >
             <Printer className="w-4 h-4" />

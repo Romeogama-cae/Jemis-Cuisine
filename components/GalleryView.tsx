@@ -52,37 +52,50 @@ export function GalleryView({ restaurant }: { restaurant: RestaurantConfig }) {
 
   return (
     <PublicShell restaurant={restaurant}>
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20 space-y-10">
-        <div className="space-y-4 border-b border-white/10 pb-8">
+      <section className="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24 space-y-12">
+        <div className="space-y-4 border-b border-white/[0.09] pb-9">
           <StrokeRevealHeading
             as="h1"
             immediate
             eyebrow={t.gallery.eyebrow}
             accentColor={accent}
             lines={[t.gallery.title]}
-            className="text-4xl sm:text-5xl leading-[1.08]"
+            className="text-4xl sm:text-5xl lg:text-[3.5rem] leading-[1.06]"
           />
-          <p className="text-sm text-[#A8A095] max-w-2xl leading-relaxed">
+          <p className="text-sm sm:text-base text-[#ABA295] max-w-2xl leading-relaxed">
             {t.gallery.subtitle} {restaurant.name}.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div
+          role="tablist"
+          aria-label="Catégories de la galerie"
+          className="flex items-center gap-6 overflow-x-auto border-b border-white/[0.09]"
+        >
           {CATEGORIES.map((cat) => {
             const active = filter === cat;
             return (
               <button
                 key={cat}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setFilter(cat)}
-                className={`min-h-[40px] px-4 text-xs uppercase tracking-[0.14em] border transition-colors cursor-pointer ${
+                className={`relative pb-3.5 text-[11px] uppercase tracking-[0.18em] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
-                    ? 'text-[#111111] font-semibold border-transparent'
-                    : 'bg-[#151514] border-white/15 text-[#C9C2B6] hover:border-white/40'
+                    ? 'text-[#F4EFE6] font-medium'
+                    : 'text-[#8E877B] hover:text-[#D8CFC2]'
                 }`}
-                style={active ? { backgroundColor: accent } : undefined}
               >
                 {catLabel(cat)}
+                {active && (
+                  <motion.span
+                    layoutId="gallery-cat-underline"
+                    transition={{ duration: 0.22, ease: EDITORIAL_EASE }}
+                    className="absolute bottom-0 left-0 right-0 h-[1.5px]"
+                    style={{ backgroundColor: accent }}
+                  />
+                )}
               </button>
             );
           })}
@@ -95,24 +108,24 @@ export function GalleryView({ restaurant }: { restaurant: RestaurantConfig }) {
               type="button"
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, delay: idx * 0.04, ease: EDITORIAL_EASE }}
+              transition={{ duration: 0.35, delay: Math.min(idx * 0.03, 0.22), ease: EDITORIAL_EASE }}
               onClick={() => setLightbox(img)}
-              className="group text-left bg-[#151514] border border-white/12 hover:border-white/40 overflow-hidden cursor-pointer"
+              className="group text-left bg-[#151412] border border-white/[0.09] hover:border-white/[0.24] overflow-hidden cursor-pointer transition-colors"
             >
-              <div className="aspect-[4/3] overflow-hidden">
+              <div className="aspect-[4/3] overflow-hidden bg-[#1A1816]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={img.src}
                   alt={img.title}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover group-hover:scale-[1.06] transition-transform duration-500"
+                  className="w-full h-full object-cover group-hover:scale-[1.06] transition-transform duration-700 ease-out"
                 />
               </div>
-              <div className="p-4 space-y-1">
-                <div className="text-[10px] uppercase tracking-[0.16em]" style={{ color: accent }}>
-                  {img.category}
+              <div className="p-4.5 space-y-1.5">
+                <div className="text-[10px] uppercase tracking-[0.18em]" style={{ color: accent }}>
+                  {catLabel(img.category)}
                 </div>
-                <div className="font-display text-base text-[#F5F2EC]">{img.title}</div>
+                <div className="font-display text-base text-[#F4EFE6] leading-snug">{img.title}</div>
               </div>
             </motion.button>
           ))}
@@ -126,21 +139,21 @@ export function GalleryView({ restaurant }: { restaurant: RestaurantConfig }) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setLightbox(null)}
-            className="fixed inset-0 z-50 bg-black/88 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4"
           >
             <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
+              initial={{ scale: 0.96, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              transition={{ duration: 0.25, ease: EDITORIAL_EASE }}
+              exit={{ scale: 0.96, opacity: 0 }}
+              transition={{ duration: 0.22, ease: EDITORIAL_EASE }}
               onClick={(e) => e.stopPropagation()}
-              className="relative max-w-4xl w-full bg-[#141413] border border-white/15 overflow-hidden"
+              className="relative max-w-4xl w-full bg-[#141311] border border-white/[0.12] overflow-hidden"
             >
               <button
                 type="button"
                 aria-label={t.gallery.closeImage}
                 onClick={() => setLightbox(null)}
-                className="absolute top-3 right-3 z-10 h-10 w-10 bg-[#111111]/85 border border-white/25 flex items-center justify-center text-[#F5F2EC] cursor-pointer"
+                className="absolute top-3.5 right-3.5 z-10 h-10 w-10 bg-[#0E0D0C]/85 border border-white/25 hover:border-white/60 flex items-center justify-center text-[#F4EFE6] cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -151,10 +164,10 @@ export function GalleryView({ restaurant }: { restaurant: RestaurantConfig }) {
                 referrerPolicy="no-referrer"
                 className="w-full max-h-[75vh] object-contain bg-black"
               />
-              <div className="px-6 py-4 flex items-center justify-between gap-4 border-t border-white/10">
-                <span className="font-display text-lg text-[#F5F2EC]">{lightbox.title}</span>
-                <span className="text-xs uppercase tracking-[0.16em]" style={{ color: accent }}>
-                  {lightbox.category}
+              <div className="px-6 py-4 flex items-center justify-between gap-4 border-t border-white/[0.09]">
+                <span className="font-display text-lg text-[#F4EFE6]">{lightbox.title}</span>
+                <span className="text-[11px] uppercase tracking-[0.18em]" style={{ color: accent }}>
+                  {catLabel(lightbox.category)}
                 </span>
               </div>
             </motion.div>

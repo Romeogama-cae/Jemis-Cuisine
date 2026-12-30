@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Clock,
   Crosshair,
-  FileText,
   MapPin,
   MessageCircle,
   Minus,
@@ -42,7 +41,6 @@ import { useLanguage } from '@/components/LanguageContext';
 import { ORDER_STATUS_I18N, type Translations } from '@/lib/i18n';
 import type { SiteLanguage } from '@/lib/types';
 import { EDITORIAL_EASE, StrokeRevealHeading } from '@/components/MotionPrimitives';
-import { ReceiptModal } from '@/components/ReceiptModal';
 
 interface CartLine {
   menuItemId: string;
@@ -143,8 +141,8 @@ export function ClientOrderView({
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
-  const [cartStep, setCartStep] = useState<'review' | 'table'>('review');
-  const [invoiceOpen, setInvoiceOpen] = useState(false);
+  const [tableBannerOpen, setTableBannerOpen] = useState(false);
+  const [waitingItemId, setWaitingItemId] = useState<string>('');
 
   const [fulfillment, setFulfillment] = useState<FulfillmentType>(
     initialTableCode ? 'sur_place' : initialFulfillment || 'sur_place'
@@ -322,9 +320,41 @@ export function ClientOrderView({
     });
   }, [data, selectedCategory, search, onlyAvailable]);
 
+  const waitingOptions = useMemo(() => {
+    if (!data) return [] as MenuItem[];
+    const priorityOrder: Record<string, number> = {
+      'cat-boissons': 0,
+      'cat-cocktails': 1,
+      'cat-entrees': 2,
+    };
+    return data.menuItems
+      .filter(
+        (m) =>
+          m.isAvailable &&
+          m.priceMinor > 0 &&
+          Object.prototype.hasOwnProperty.call(priorityOrder, m.categoryId)
+      )
+      .sort((a, b) => {
+        const pa = priorityOrder[a.categoryId] ?? 9;
+        const pb = priorityOrder[b.categoryId] ?? 9;
+        if (pa !== pb) return pa - pb;
+        return a.sortOrder - b.sortOrder;
+      });
+  }, [data]);
+
+  const selectedWaitingItem = useMemo(() => {
+    if (fulfillment !== 'sur_place' || !waitingItemId || !data) return null;
+    return data.menuItems.find((m) => m.id === waitingItemId && m.isAvailable && m.priceMinor > 0) || null;
+  }, [fulfillment, waitingItemId, data]);
+
   const cartSummary = useMemo(() => {
     if (!data) {
-      return { count: 0, estimatedTotalMinor: 0, lines: [] as (CartLine & { item: MenuItem })[] };
+      return {
+        count: 0,
+        estimatedTotalMinor: 0,
+        lines: [] as (CartLine & { item: MenuItem })[],
+        waitingItem: null as MenuItem | null,
+      };
     }
     const lines = cart
       .map((line) => {
@@ -333,12 +363,17 @@ export function ClientOrderView({
       })
       .filter((x): x is CartLine & { item: MenuItem } => x !== null);
 
+    const waitingPrice = selectedWaitingItem ? selectedWaitingItem.priceMinor : 0;
+    const waitingCount = selectedWaitingItem ? 1 : 0;
+
     return {
-      count: lines.reduce((sum, l) => sum + l.quantity, 0),
-      estimatedTotalMinor: lines.reduce((sum, l) => sum + l.item.priceMinor * l.quantity, 0),
+      count: lines.reduce((sum, l) => sum + l.quantity, 0) + waitingCount,
+      estimatedTotalMinor:
+        lines.reduce((sum, l) => sum + l.item.priceMinor * l.quantity, 0) + waitingPrice,
       lines,
+      waitingItem: selectedWaitingItem,
     };
-  }, [cart, data]);
+  }, [cart, data, selectedWaitingItem]);
 
   const updateCartQty = (menuItemId: string, delta: number) => {
     pendingIdempotencyRef.current = null;
@@ -392,10 +427,11 @@ export function ClientOrderView({
   };
 
   const handleSubmitOrder = async () => {
-    if (!data || submitting || cartSummary.lines.length === 0) return;
+    if (!data || submitting || (cartSummary.lines.length === 0 && !cartSummary.waitingItem)) return;
 
     if (fulfillment === 'sur_place' && !tableCode) {
-      setCartStep('table');
+      setCartOpen(false);
+      setTableBannerOpen(true);
       setSubmitError(t.order.tableRequiredError);
       return;
     }
@@ -430,6 +466,19 @@ export function ClientOrderView({
       pendingIdempotencyRef.current = `qr-${crypto.randomUUID()}`;
     }
 
+    const orderItemsPayload = cartSummary.lines.map((l) => ({
+      menuItemId: l.menuItemId,
+      quantity: l.quantity,
+      note: l.note.trim(),
+    }));
+    if (fulfillment === 'sur_place' && cartSummary.waitingItem) {
+      orderItemsPayload.push({
+        menuItemId: cartSummary.waitingItem.id,
+        quantity: 1,
+        note: t.order.waitingItemNote,
+      });
+    }
+
     setSubmitting(true);
     setSubmitError(null);
 
@@ -451,11 +500,7 @@ export function ClientOrderView({
             fulfillment !== 'sur_place' ? deliveryAddress.trim() || null : null,
           paymentMethod,
           notes: orderNotes.trim(),
-          items: cartSummary.lines.map((l) => ({
-            menuItemId: l.menuItemId,
-            quantity: l.quantity,
-            note: l.note.trim(),
-          })),
+          items: orderItemsPayload,
         }),
       });
 
@@ -476,8 +521,9 @@ export function ClientOrderView({
       }
       setTrackedOrder(nextOrder);
       setCart([]);
+      setWaitingItemId('');
       setOrderNotes('');
-      setCartStep('review');
+      setTableBannerOpen(false);
       setCartOpen(false);
       pendingIdempotencyRef.current = null;
       void refreshCustomerData();
@@ -538,42 +584,25 @@ export function ClientOrderView({
         }}
       />
 
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20 pb-32 space-y-10">
+      <section className="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24 pb-36 space-y-12">
         {/* En-tête éditorial identique à /menu */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-white/10 pb-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-white/[0.09] pb-9">
           <StrokeRevealHeading
             as="h1"
             immediate
             eyebrow={`${restaurant.name} · ${activeModeLabel}`}
             accentColor={accent}
             lines={[t.nav.order]}
-            className="text-4xl sm:text-5xl leading-[1.08]"
+            className="text-4xl sm:text-5xl lg:text-[3.5rem] leading-[1.06]"
           />
           <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
-            {fulfillment === 'sur_place' && tables.length > 0 && (
-              <select
-                aria-label="Choisir une table"
-                value={tableCode}
-                onChange={(e) => {
-                  pendingIdempotencyRef.current = null;
-                  setTableCode(e.target.value);
-                }}
-                className="min-h-[46px] px-4 bg-[#151514] border border-white/20 text-xs uppercase tracking-[0.14em] text-[#F5F2EC] focus:outline-none focus:border-[#F59B0A] cursor-pointer"
-              >
-                {tables.map((t) => (
-                  <option key={t.id} value={t.code}>
-                    {t.label} · {t.zone}
-                  </option>
-                ))}
-              </select>
-            )}
             {cartSummary.count > 0 && (
               <button
                 type="button"
                 onClick={() => setCartOpen(true)}
-                className="btn-editorial min-h-[46px] px-6 inline-flex items-center justify-center gap-2 text-xs uppercase tracking-[0.16em] font-medium whitespace-nowrap cursor-pointer"
+                className="btn-gold h-11 px-6 inline-flex items-center justify-center gap-2 text-[11px] uppercase tracking-[0.18em] font-semibold whitespace-nowrap cursor-pointer"
               >
-                <ShoppingBag className="w-3.5 h-3.5 relative z-10" />
+                <ShoppingBag className="w-3.5 h-3.5" />
                 <span>
                   {t.order.cartTitle} ({cartSummary.count}) ·{' '}
                   {formatMoney(cartSummary.estimatedTotalMinor, restaurant.currency)}
@@ -585,26 +614,26 @@ export function ClientOrderView({
 
         {/* Bandeau compte client pour rattacher automatiquement l'historique */}
         {isAuthenticated && customer ? (
-          <div className="border border-[#F7B733]/35 bg-[#F59B0A]/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <span className="text-[#F5F2EC]">
+          <div className="border border-[#F59B0A]/28 bg-[#F59B0A]/[0.07] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="text-[#EAE3D7]">
               {t.order.signedInAs}{' '}
               <strong className="text-[#F7B733]">{customer.fullName}</strong> ({customer.email}).
             </span>
             <button
               type="button"
               onClick={() => openProfileDrawer('orders')}
-              className="text-[11px] uppercase tracking-[0.14em] text-[#F7B733] hover:underline cursor-pointer"
+              className="text-[11px] uppercase tracking-[0.16em] text-[#F7B733] hover:underline cursor-pointer"
             >
               {t.order.viewHistory} →
             </button>
           </div>
         ) : (
-          <div className="border border-white/10 bg-[#151514] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <span className="text-[#C9C2B6]">{t.order.loginHint}</span>
+          <div className="border border-white/[0.09] bg-[#151412] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="text-[#C9C0B3]">{t.order.loginHint}</span>
             <button
               type="button"
               onClick={() => openAuthModal('login')}
-              className="min-h-[34px] px-3.5 border border-[#F7B733]/50 text-[#F7B733] hover:bg-[#F59B0A]/15 text-[11px] uppercase tracking-[0.14em] cursor-pointer"
+              className="h-9 px-4 border border-[#F59B0A]/45 text-[#F7B733] hover:bg-[#F59B0A]/12 text-[10px] uppercase tracking-[0.18em] cursor-pointer transition-colors"
             >
               {t.order.loginNow}
             </button>
@@ -615,7 +644,7 @@ export function ClientOrderView({
         {trackedOrder && (
           <section
             aria-label={t.order.trackTitle}
-            className="bg-[#151514] border border-white/15 p-6 space-y-5"
+            className="bg-[#151412] border border-white/[0.12] p-7 sm:p-8 space-y-6"
           >
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
@@ -772,47 +801,37 @@ export function ClientOrderView({
                   ? `${t.order.msgPaid} ${trackedOrder.receiptNumber || ''}`
                   : t.order.msgOther}
               </span>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setInvoiceOpen(true)}
-                  className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.14em] text-[#F7B733] hover:underline cursor-pointer"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  {t.order.viewInvoice}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTrackedRef(null);
-                    setTrackedOrder(null);
-                  }}
-                  className="text-[11px] uppercase tracking-[0.14em] text-[#F5F2EC] hover:underline cursor-pointer"
-                >
-                  {t.order.newOrder}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setTrackedRef(null);
+                  setTrackedOrder(null);
+                }}
+                className="text-[11px] uppercase tracking-[0.14em] text-[#F5F2EC] hover:underline cursor-pointer"
+              >
+                {t.order.newOrder}
+              </button>
             </div>
           </section>
         )}
 
-        {/* Notice tarifs en attente — identique à /menu */}
+        {/* Notice tarifs en attente */}
         {hasPendingPrices && (
-          <div className="bg-[#151514] border border-white/12 p-4 text-xs sm:text-sm text-[#C9C2B6] leading-relaxed">
+          <p className="border-l border-white/20 pl-4 text-xs sm:text-sm text-[#ABA295] leading-relaxed max-w-3xl italic">
             {t.menu.pendingPricesNoticeBefore}{' '}
-            <strong className="text-[#F5F2EC]">{t.menu.pendingPricesTag}</strong>{' '}
+            <strong className="text-[#E5DDD0] not-italic">{t.menu.pendingPricesTag}</strong>{' '}
             {t.menu.pendingPricesNoticeAfter}
-          </div>
+          </p>
         )}
 
-        {/* Sélecteur de mode de commande — style éditorial rectangulaire */}
+        {/* Sélecteur de mode de commande — architectural */}
         <div
           role="group"
           aria-label={t.order.serviceModeLabel}
-          className="bg-[#151514] border border-white/12 p-4 sm:p-5 space-y-4"
+          className="bg-[#151412] border border-white/[0.09] p-5 sm:p-6 space-y-4"
         >
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-px bg-white/[0.09] border border-white/[0.09]">
               {FULFILLMENT_OPTIONS.map((opt) => {
                 const Icon = opt.icon;
                 const active = fulfillment === opt.value;
@@ -831,10 +850,10 @@ export function ClientOrderView({
                       setSubmitError(null);
                       setFulfillment(opt.value);
                     }}
-                    className={`min-h-[40px] px-4 text-xs uppercase tracking-[0.14em] border transition-colors whitespace-nowrap inline-flex items-center gap-2 cursor-pointer ${
+                    className={`h-11 px-5 text-[11px] uppercase tracking-[0.16em] transition-colors whitespace-nowrap inline-flex items-center justify-center gap-2 cursor-pointer ${
                       active
-                        ? 'text-[#121110] font-semibold border-transparent'
-                        : 'bg-[#111111] border-white/15 text-[#C9C2B6] hover:border-white/40 hover:text-[#F5F2EC]'
+                        ? 'text-[#110E0A] font-semibold'
+                        : 'bg-[#121110] text-[#C9C0B3] hover:bg-[#191714] hover:text-[#F4EFE6]'
                     }`}
                     style={active ? { backgroundColor: accent } : undefined}
                   >
@@ -844,7 +863,7 @@ export function ClientOrderView({
                 );
               })}
             </div>
-            <p className="text-xs text-[#B5AEA2]">
+            <p className="text-xs text-[#ABA295]">
               {fulfillment === 'sur_place'
                 ? t.order.dineInHint
                 : fulfillment === 'a_emporter'
@@ -985,25 +1004,25 @@ export function ClientOrderView({
           )}
         </div>
 
-        {/* Recherche & filtres — identique à /menu */}
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[#8E877B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+        {/* Recherche & filtres */}
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-[#7E766B] absolute left-0 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t.menu.searchPlaceholder}
-                className="w-full min-h-[46px] pl-10 pr-4 bg-[#151514] border border-white/15 text-sm text-[#F5F2EC] placeholder:text-[#7D766B] focus:outline-none focus:border-[#F59B0A]"
+                className="w-full h-11 pl-7 pr-2 bg-transparent border-b border-white/20 text-sm text-[#F4EFE6] placeholder:text-[#6B645A] focus:outline-none focus:border-[#F59B0A] transition-colors"
               />
             </div>
-            <label className="min-h-[46px] px-4 bg-[#151514] border border-white/15 inline-flex items-center gap-2.5 text-xs uppercase tracking-[0.14em] text-[#D8D1C5] cursor-pointer shrink-0">
+            <label className="inline-flex items-center gap-2.5 text-[11px] uppercase tracking-[0.16em] text-[#C9C0B3] cursor-pointer shrink-0 select-none">
               <input
                 type="checkbox"
                 checked={onlyAvailable}
                 onChange={(e) => setOnlyAvailable(e.target.checked)}
-                className="accent-[#F59B0A]"
+                className="h-3.5 w-3.5 accent-[#F59B0A]"
               />
               {t.menu.availableOnly}
             </label>
@@ -1012,21 +1031,28 @@ export function ClientOrderView({
           <div
             role="tablist"
             aria-label={t.menu.allCategories}
-            className="flex items-center gap-2 overflow-x-auto pb-1"
+            className="flex items-center gap-6 overflow-x-auto border-b border-white/[0.09]"
           >
             <button
               type="button"
               role="tab"
               aria-selected={selectedCategory === 'all'}
               onClick={() => setSelectedCategory('all')}
-              className={`min-h-[40px] px-4 text-xs uppercase tracking-[0.14em] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`relative pb-3.5 text-[11px] uppercase tracking-[0.18em] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 selectedCategory === 'all'
-                  ? 'text-[#121110] font-semibold border-transparent'
-                  : 'bg-[#151514] border-white/15 text-[#C9C2B6] hover:border-white/40'
+                  ? 'text-[#F4EFE6] font-medium'
+                  : 'text-[#8E877B] hover:text-[#D8CFC2]'
               }`}
-              style={selectedCategory === 'all' ? { backgroundColor: accent } : undefined}
             >
               {t.order.allLabel} ({menuItems.length})
+              {selectedCategory === 'all' && (
+                <motion.span
+                  layoutId="order-cat-underline"
+                  transition={{ duration: 0.22, ease: EDITORIAL_EASE }}
+                  className="absolute bottom-0 left-0 right-0 h-[1.5px]"
+                  style={{ backgroundColor: accent }}
+                />
+              )}
             </button>
             {categories.map((cat) => {
               const active = selectedCategory === cat.id;
@@ -1037,28 +1063,35 @@ export function ClientOrderView({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setSelectedCategory(cat.id)}
-                  className={`min-h-[40px] px-4 text-xs uppercase tracking-[0.14em] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`relative pb-3.5 text-[11px] uppercase tracking-[0.18em] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'text-[#121110] font-semibold border-transparent'
-                      : 'bg-[#151514] border-white/15 text-[#C9C2B6] hover:border-white/40'
+                      ? 'text-[#F4EFE6] font-medium'
+                      : 'text-[#8E877B] hover:text-[#D8CFC2]'
                   }`}
-                  style={active ? { backgroundColor: accent } : undefined}
                 >
                   {cat.name}
+                  {active && (
+                    <motion.span
+                      layoutId="order-cat-underline"
+                      transition={{ duration: 0.22, ease: EDITORIAL_EASE }}
+                      className="absolute bottom-0 left-0 right-0 h-[1.5px]"
+                      style={{ backgroundColor: accent }}
+                    />
+                  )}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Grille du menu — design éditorial identique à /menu */}
+        {/* Grille du menu */}
         {visibleItems.length === 0 ? (
-          <div className="bg-[#151514] border border-white/12 p-12 text-center space-y-2">
-            <UtensilsCrossed className="w-6 h-6 mx-auto text-[#8E877B]" />
-            <p className="text-sm text-[#A89F92]">{t.menu.emptyState}</p>
+          <div className="border-t border-b border-white/[0.09] py-20 text-center space-y-3">
+            <UtensilsCrossed className="w-6 h-6 mx-auto text-[#7E766B]" />
+            <p className="text-sm text-[#ABA295]">{t.menu.emptyState}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
             {visibleItems.map((item, idx) => {
               const line = cart.find((c) => c.menuItemId === item.id);
               const qty = line?.quantity || 0;
@@ -1073,16 +1106,16 @@ export function ClientOrderView({
                   animate={{ opacity: 1, y: 0 }}
                   transition={{
                     duration: 0.35,
-                    delay: Math.min(idx * 0.03, 0.24),
+                    delay: Math.min(idx * 0.025, 0.22),
                     ease: EDITORIAL_EASE,
                   }}
-                  className={`bg-[#151514] border border-white/12 flex flex-col justify-between overflow-hidden ${
-                    !item.isAvailable ? 'opacity-65' : ''
+                  className={`group bg-[#151412] border border-white/[0.09] hover:border-white/[0.22] flex flex-col justify-between overflow-hidden transition-colors ${
+                    !item.isAvailable ? 'opacity-60' : ''
                   }`}
                 >
                   <div>
                     {showPhoto ? (
-                      <div className="aspect-[4/3] bg-[#1C1B19] overflow-hidden">
+                      <div className="aspect-[4/3] bg-[#1A1816] overflow-hidden">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={item.imageUrl!}
@@ -1091,32 +1124,36 @@ export function ClientOrderView({
                           onError={() =>
                             setImgErrors((prev) => ({ ...prev, [item.id]: true }))
                           }
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-700 ease-out"
                         />
                       </div>
                     ) : (
-                      <div className="aspect-[4/3] bg-[#1A1917] flex items-center justify-center border-b border-white/8">
-                        <UtensilsCrossed className="w-8 h-8 text-white/20" />
+                      <div className="aspect-[4/3] bg-[#181715] flex items-center justify-center border-b border-white/[0.06]">
+                        <UtensilsCrossed className="w-7 h-7 text-white/15" />
                       </div>
                     )}
-                    <div className="p-5 space-y-2">
-                      <div className="flex items-center justify-between gap-2 text-[11px] uppercase tracking-[0.14em] text-[#8E877B]">
+                    <div className="p-6 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.2em] text-[#8E877B]">
                         <span>{catName}</span>
-                        <span>{item.isAvailable ? t.menu.available : t.menu.unavailable}</span>
+                        {!item.isAvailable && (
+                          <span className="text-[#C8A49B]">{t.menu.unavailable}</span>
+                        )}
                       </div>
-                      <h2 className="font-display text-xl text-[#F5F2EC] leading-snug">
+                      <h2 className="font-display text-2xl text-[#F4EFE6] leading-snug headline-balance">
                         {item.name}
                       </h2>
-                      <p className="text-sm text-[#B5AEA2] leading-relaxed">
+                      <p className="text-sm text-[#A99F92] leading-relaxed line-clamp-3">
                         {item.description}
                       </p>
                     </div>
                   </div>
 
-                  <div className="px-5 py-4 border-t border-white/10 flex items-center justify-between gap-3">
+                  <div className="px-6 py-4 border-t border-white/[0.07] flex items-center justify-between gap-3">
                     <span
-                      className="font-mono-tabular text-sm font-semibold"
-                      style={{ color: accent }}
+                      className={`font-mono-tabular text-sm ${
+                        item.priceMinor > 0 ? 'font-semibold' : 'italic text-[#9F9689]'
+                      }`}
+                      style={item.priceMinor > 0 ? { color: accent } : undefined}
                     >
                       {formatMoneyOrPending(item.priceMinor, restaurant.currency)}
                     </span>
@@ -1172,7 +1209,7 @@ export function ClientOrderView({
 
       {/* Barre panier flottante éditoriale */}
       <AnimatePresence>
-        {cartSummary.count > 0 && !cartOpen && (
+        {cartSummary.count > 0 && !cartOpen && !tableBannerOpen && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1184,8 +1221,7 @@ export function ClientOrderView({
               <button
                 type="button"
                 onClick={() => setCartOpen(true)}
-                className="w-full min-h-[52px] px-6 text-[#121110] font-semibold text-xs uppercase tracking-[0.16em] flex items-center justify-between gap-4 shadow-xl shadow-black/50 cursor-pointer"
-                style={{ backgroundColor: accent }}
+                className="btn-gold w-full min-h-[54px] px-7 font-semibold text-[11px] uppercase tracking-[0.18em] flex items-center justify-between gap-4 shadow-2xl shadow-black/60 cursor-pointer"
               >
                 <span className="inline-flex items-center gap-2.5">
                   <ShoppingBag className="w-4 h-4" />
@@ -1218,95 +1254,35 @@ export function ClientOrderView({
               role="dialog"
               aria-modal="true"
               aria-label={t.order.cartTitle}
-              className="bg-[#151514] text-[#EFEAE2] w-full md:max-w-lg max-h-[90vh] flex flex-col overflow-hidden border border-white/15"
+              className="bg-[#151412] text-[#F4EFE6] w-full md:max-w-lg max-h-[90vh] flex flex-col overflow-hidden border border-white/[0.12] shadow-2xl shadow-black/60"
             >
-              <div className="flex items-center justify-between px-6 py-4 border-b border-white/12">
-                <h2 className="font-display text-2xl text-[#F5F2EC]">{t.order.yourOrder}</h2>
+              <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-white/[0.08]">
+                <div>
+                  {fulfillment === 'sur_place' && (
+                    <p
+                      className="text-[10px] uppercase tracking-[0.22em] font-medium mb-1"
+                      style={{ color: accent }}
+                    >
+                      {lang === 'en'
+                        ? 'Step 1 / 2 · Review cart'
+                        : 'Étape 1 / 2 · Votre sélection'}
+                    </p>
+                  )}
+                  <h2 className="font-display text-2xl font-medium text-[#F4EFE6]">
+                    {t.order.yourOrder}
+                  </h2>
+                </div>
                 <button
                   type="button"
                   aria-label={t.order.closeCart}
-                  onClick={() => {
-                    setCartStep('review');
-                    setCartOpen(false);
-                  }}
-                  className="h-10 w-10 border border-white/15 flex items-center justify-center text-[#A8A095] hover:text-[#F5F2EC] hover:border-white/40 cursor-pointer"
+                  onClick={() => setCartOpen(false)}
+                  className="h-10 w-10 border border-white/[0.12] flex items-center justify-center text-[#ABA295] hover:text-[#F4EFE6] hover:border-white/35 transition-colors cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               <div className="overflow-y-auto px-6 py-5 space-y-5">
-                {fulfillment === 'sur_place' && cartStep === 'table' ? (
-                  <div className="space-y-5">
-                    <div className="space-y-1.5">
-                      <h3 className="font-display text-2xl text-[#F5F2EC]">
-                        {t.order.chooseTableTitle}
-                      </h3>
-                      <p className="text-xs text-[#A89F92] leading-relaxed">
-                        {t.order.chooseTableSubtitle}
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                      {tables.map((tItem) => {
-                        const selected = tableCode === tItem.code;
-                        return (
-                          <button
-                            key={tItem.id}
-                            type="button"
-                            onClick={() => {
-                              pendingIdempotencyRef.current = null;
-                              setSubmitError(null);
-                              setTableCode(tItem.code);
-                            }}
-                            className={`text-left border p-3.5 transition-colors cursor-pointer space-y-1 ${
-                              selected
-                                ? 'border-[#F59B0A] bg-[#F59B0A]/15 text-[#F5F2EC]'
-                                : 'border-white/15 bg-[#111111] text-[#D8D1C5] hover:border-[#F7B733]/50'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span
-                                className="font-mono-tabular text-xs font-bold"
-                                style={{ color: selected ? accent : '#F7B733' }}
-                              >
-                                {tItem.code}
-                              </span>
-                              {selected && (
-                                <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: accent }} />
-                              )}
-                            </div>
-                            <div className="text-sm font-semibold text-[#F5F2EC]">
-                              {tItem.label}
-                            </div>
-                            <div className="text-[11px] text-[#A89F92]">
-                              {tItem.zone} · {tItem.capacity} {t.profile.partyOf}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {tableCode && (
-                      <div className="border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200 flex items-center justify-between gap-2">
-                        <span>{t.order.selectedTableLabel} :</span>
-                        <strong className="font-semibold text-emerald-100">
-                          {tables.find((x) => x.code === tableCode)?.label || tableCode} ({tableCode})
-                        </strong>
-                      </div>
-                    )}
-
-                    {submitError && (
-                      <div
-                        role="alert"
-                        className="bg-[#331819] border border-[#991B1B] text-[#FECACA] p-3 text-xs leading-relaxed"
-                      >
-                        {submitError}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                <>
                 <div className="space-y-4">
                   {cartSummary.lines.map((line) => (
                     <div key={line.menuItemId} className="pb-4 border-b border-white/10 space-y-2.5">
@@ -1387,22 +1363,78 @@ export function ClientOrderView({
 
                 {/* Champs spécifiques à la tâche */}
                 {fulfillment === 'sur_place' ? (
-                  <div className="border border-[#F7B733]/35 bg-[#F59B0A]/10 p-3.5 text-xs text-[#F5F2EC] flex items-center justify-between gap-3">
-                    <div>
-                      <div className="font-semibold text-[#F7B733]">{t.order.dineIn}</div>
-                      <div className="text-[#C9C2B6] mt-0.5">
-                        {tableCode
-                          ? `${t.order.selectedTableLabel} : ${tables.find((x) => x.code === tableCode)?.label || tableCode}`
-                          : t.order.chooseTableSubtitle}
+                  <div className="space-y-4">
+                    {/* Liste déroulante : Un truc en attendant (intégré à la commande et à la facture) */}
+                    {waitingOptions.length > 0 && (
+                      <div className="border border-white/[0.1] bg-[#0E0D0C] p-4 space-y-2.5">
+                        <label
+                          htmlFor="waiting-item-select"
+                          className="block text-[11px] uppercase tracking-[0.16em] text-[#F4EFE6] font-medium"
+                        >
+                          {t.order.waitingItemLabel}
+                        </label>
+                        <select
+                          id="waiting-item-select"
+                          value={waitingItemId}
+                          onChange={(e) => {
+                            pendingIdempotencyRef.current = null;
+                            setSubmitError(null);
+                            setWaitingItemId(e.target.value);
+                          }}
+                          className="w-full min-h-[44px] px-3 bg-[#151412] border border-white/[0.16] text-sm text-[#F4EFE6] focus:outline-none focus:border-[#F59B0A] cursor-pointer"
+                        >
+                          <option value="" className="bg-[#151412] text-[#ABA295]">
+                            {t.order.waitingItemNone}
+                          </option>
+                          {waitingOptions.map((opt) => (
+                            <option
+                              key={opt.id}
+                              value={opt.id}
+                              className="bg-[#151412] text-[#F4EFE6]"
+                            >
+                              {opt.name} — {formatMoney(opt.priceMinor, restaurant.currency)}
+                            </option>
+                          ))}
+                        </select>
+                        {selectedWaitingItem ? (
+                          <div className="flex items-center justify-between gap-2 text-[11px] pt-1 border-t border-white/[0.06]">
+                            <span className="text-[#ABA295]">
+                              1× {selectedWaitingItem.name} ·{' '}
+                              <span className="text-[#F59B0A]">{t.order.waitingItemIncluded}</span>
+                            </span>
+                            <span className="font-mono-tabular font-semibold text-[#F4EFE6] shrink-0">
+                              +{formatMoney(selectedWaitingItem.priceMinor, restaurant.currency)}
+                            </span>
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-[#7E766B] leading-relaxed">
+                            {t.order.waitingItemHint}
+                          </p>
+                        )}
                       </div>
+                    )}
+
+                    <div className="border-l-2 border-[#F59B0A]/70 bg-[#F59B0A]/[0.07] p-3.5 text-xs text-[#F4EFE6] flex items-center justify-between gap-3">
+                      <div>
+                        <div className="font-semibold text-[#F59B0A]">{t.order.dineIn}</div>
+                        <div className="text-[#ABA295] mt-0.5">
+                          {tableCode
+                            ? `${t.order.selectedTableLabel} : ${tables.find((x) => x.code === tableCode)?.label || tableCode}`
+                            : t.order.chooseTableSubtitle}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSubmitError(null);
+                          setCartOpen(false);
+                          setTableBannerOpen(true);
+                        }}
+                        className="px-3 py-1.5 border border-[#F59B0A]/50 text-[10px] uppercase tracking-[0.14em] text-[#F59B0A] hover:bg-[#F59B0A]/15 shrink-0 cursor-pointer transition-colors"
+                      >
+                        {tableCode ? (lang === 'en' ? 'Change' : 'Modifier') : t.order.selectTable}
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setCartStep('table')}
-                      className="px-3 py-1.5 border border-[#F7B733]/50 text-[11px] uppercase tracking-[0.12em] text-[#F7B733] hover:bg-[#F59B0A]/15 shrink-0 cursor-pointer"
-                    >
-                      {tableCode ? (lang === 'en' ? 'Change' : 'Modifier') : t.order.selectTable}
-                    </button>
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -1675,63 +1707,33 @@ export function ClientOrderView({
                     {submitError}
                   </div>
                 )}
-                </>
-                )}
               </div>
 
-              <div className="p-6 border-t border-white/12 bg-[#111111] space-y-3">
+              <div className="p-6 border-t border-white/[0.08] bg-[#0E0D0C] space-y-3">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-[#A89F92]">{t.order.estimatedTotal}</span>
-                  <span className="font-mono-tabular font-bold text-lg text-[#F5F2EC]">
+                  <span className="text-[#ABA295]">{t.order.estimatedTotal}</span>
+                  <span className="font-mono-tabular font-semibold text-xl text-[#F4EFE6]">
                     {formatMoney(cartSummary.estimatedTotalMinor, restaurant.currency)}
                   </span>
                 </div>
-                {fulfillment === 'sur_place' && cartStep === 'review' ? (
+                {fulfillment === 'sur_place' ? (
                   <button
                     type="button"
                     onClick={() => {
                       setSubmitError(null);
-                      setCartStep('table');
+                      setCartOpen(false);
+                      setTableBannerOpen(true);
                     }}
-                    className="w-full min-h-[48px] text-[#121110] font-semibold text-xs uppercase tracking-[0.16em] cursor-pointer"
-                    style={{ backgroundColor: accent }}
+                    className="btn-gold w-full min-h-[48px] text-[11px] font-semibold uppercase tracking-[0.18em] cursor-pointer"
                   >
                     {t.order.continueToTable}
                   </button>
-                ) : fulfillment === 'sur_place' && cartStep === 'table' ? (
-                  <div className="flex gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSubmitError(null);
-                        setCartStep('review');
-                      }}
-                      className="min-h-[48px] px-4 border border-white/20 text-[#F5F2EC] text-xs uppercase tracking-[0.14em] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5" />
-                      {lang === 'en' ? 'Back' : 'Retour'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={submitting}
-                      onClick={handleSubmitOrder}
-                      className="flex-1 min-h-[48px] text-[#121110] font-semibold text-xs uppercase tracking-[0.14em] disabled:opacity-60 cursor-pointer"
-                      style={{ backgroundColor: accent }}
-                    >
-                      {submitting
-                        ? t.order.submitting
-                        : isAuthenticated
-                        ? t.order.confirmAndSendOrder
-                        : t.order.signInToOrder}
-                    </button>
-                  </div>
                 ) : (
                   <button
                     type="button"
                     disabled={submitting}
                     onClick={handleSubmitOrder}
-                    className="w-full min-h-[48px] text-[#121110] font-semibold text-xs uppercase tracking-[0.16em] disabled:opacity-60 cursor-pointer"
-                    style={{ backgroundColor: accent }}
+                    className="btn-gold w-full min-h-[48px] text-[11px] font-semibold uppercase tracking-[0.18em] disabled:opacity-60 cursor-pointer"
                   >
                     {submitting
                       ? t.order.submitting
@@ -1740,7 +1742,7 @@ export function ClientOrderView({
                       : t.order.signInToOrder}
                   </button>
                 )}
-                <p className="text-[11px] text-center text-[#8C8377]">
+                <p className="text-[11px] text-center text-[#7E766B]">
                   {isAuthenticated ? t.order.waiterValidationHint : t.order.loginHint}
                 </p>
               </div>
@@ -1749,15 +1751,170 @@ export function ClientOrderView({
         )}
       </AnimatePresence>
 
-      {invoiceOpen && trackedOrder && (
-        <ReceiptModal
-          order={trackedOrder}
-          restaurant={restaurant}
-          lang={lang}
-          title={t.order.viewInvoice}
-          onClose={() => setInvoiceOpen(false)}
-        />
-      )}
+      {/* Bannière dédiée au choix de la table (étape 2/2 séparée du panier) */}
+      <AnimatePresence>
+        {tableBannerOpen && fulfillment === 'sur_place' && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[55] bg-black/80 backdrop-blur-sm flex items-end md:items-center justify-center md:p-4"
+            onClick={() => setTableBannerOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 28, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 20, scale: 0.98 }}
+              transition={{ duration: 0.25, ease: EDITORIAL_EASE }}
+              role="dialog"
+              aria-modal="true"
+              aria-label={t.order.chooseTableTitle}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-[#151412] text-[#F4EFE6] w-full md:max-w-xl max-h-[90vh] flex flex-col overflow-hidden border border-white/[0.14] border-t-2 border-t-[#F59B0A] shadow-2xl shadow-black/70"
+            >
+              <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-white/[0.08] bg-[#0E0D0C]">
+                <div>
+                  <p
+                    className="text-[10px] uppercase tracking-[0.24em] font-medium mb-1"
+                    style={{ color: accent }}
+                  >
+                    {t.order.tableBannerStep}
+                  </p>
+                  <h2 className="font-display text-2xl sm:text-3xl font-medium text-[#F4EFE6]">
+                    {t.order.chooseTableTitle}
+                  </h2>
+                  <p className="text-xs text-[#ABA295] mt-1 leading-relaxed">
+                    {t.order.chooseTableSubtitle}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label={t.order.tableBannerClose}
+                  onClick={() => setTableBannerOpen(false)}
+                  className="h-10 w-10 border border-white/[0.12] flex items-center justify-center text-[#ABA295] hover:text-[#F4EFE6] hover:border-white/35 transition-colors cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="overflow-y-auto px-6 py-6 space-y-5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {tables.map((tItem) => {
+                    const selected = tableCode === tItem.code;
+                    return (
+                      <button
+                        key={tItem.id}
+                        type="button"
+                        onClick={() => {
+                          pendingIdempotencyRef.current = null;
+                          setSubmitError(null);
+                          setTableCode(tItem.code);
+                        }}
+                        className={`text-left border p-4 transition-all cursor-pointer space-y-1.5 ${
+                          selected
+                            ? 'border-[#F59B0A] bg-[#F59B0A]/[0.14] text-[#F4EFE6]'
+                            : 'border-white/[0.1] bg-[#0E0D0C] text-[#D8D1C5] hover:border-[#F7B733]/45'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className="font-mono-tabular text-xs font-semibold"
+                            style={{ color: selected ? accent : '#ABA295' }}
+                          >
+                            {tItem.code}
+                          </span>
+                          {selected && (
+                            <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: accent }} />
+                          )}
+                        </div>
+                        <div className="text-base font-medium text-[#F4EFE6]">
+                          {tItem.label}
+                        </div>
+                        <div className="text-[11px] text-[#ABA295]">
+                          {tItem.zone} · {tItem.capacity} {t.profile.partyOf}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {tableCode && (
+                  <div className="border-l-2 border-emerald-400 bg-emerald-500/[0.08] px-4 py-3 text-xs text-emerald-100 flex items-center justify-between gap-2">
+                    <span className="text-emerald-200/90">{t.order.selectedTableLabel}</span>
+                    <strong className="font-semibold text-emerald-100">
+                      {tables.find((x) => x.code === tableCode)?.label || tableCode} ({tableCode})
+                    </strong>
+                  </div>
+                )}
+
+                {cartSummary.waitingItem && (
+                  <div className="border border-white/[0.08] bg-[#0E0D0C] px-4 py-3 text-xs flex items-center justify-between gap-3">
+                    <span className="text-[#ABA295]">
+                      {t.order.waitingItemNote} :{' '}
+                      <strong className="text-[#F4EFE6] font-medium">
+                        1× {cartSummary.waitingItem.name}
+                      </strong>
+                    </span>
+                    <span className="font-mono-tabular text-[#F59B0A] font-semibold shrink-0">
+                      {formatMoney(cartSummary.waitingItem.priceMinor, restaurant.currency)}
+                    </span>
+                  </div>
+                )}
+
+                {submitError && (
+                  <div
+                    role="alert"
+                    className="bg-[#331819] border border-[#991B1B] text-[#FECACA] p-3 text-xs leading-relaxed"
+                  >
+                    {submitError}
+                  </div>
+                )}
+              </div>
+
+              <div className="p-6 border-t border-white/[0.08] bg-[#0E0D0C] space-y-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-[#ABA295]">
+                    {t.order.estimatedTotal} ({cartSummary.count})
+                  </span>
+                  <span className="font-mono-tabular font-semibold text-xl text-[#F4EFE6]">
+                    {formatMoney(cartSummary.estimatedTotalMinor, restaurant.currency)}
+                  </span>
+                </div>
+                <div className="flex gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubmitError(null);
+                      setTableBannerOpen(false);
+                      setCartOpen(true);
+                    }}
+                    className="min-h-[48px] px-4 border border-white/[0.16] text-[#F4EFE6] hover:border-white/40 text-[11px] uppercase tracking-[0.16em] inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    {t.order.backToCart}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={handleSubmitOrder}
+                    className="btn-gold flex-1 min-h-[48px] text-[11px] font-semibold uppercase tracking-[0.16em] disabled:opacity-60 cursor-pointer"
+                  >
+                    {submitting
+                      ? t.order.submitting
+                      : isAuthenticated
+                      ? t.order.confirmAndSendOrder
+                      : t.order.signInToOrder}
+                  </button>
+                </div>
+                <p className="text-[11px] text-center text-[#7E766B]">
+                  {isAuthenticated ? t.order.waiterValidationHint : t.order.loginHint}
+                </p>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </PublicShell>
   );
 }

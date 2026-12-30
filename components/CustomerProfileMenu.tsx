@@ -119,7 +119,7 @@ function OrderHistoryCard({
       : ['Serveur', 'Cuisine', 'Prête', 'Servie'];
 
   return (
-    <div className="border border-white/10 bg-[#1A1917] p-4 space-y-3">
+    <div className="border border-white/[0.08] bg-[#151412] p-4 space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
@@ -127,12 +127,12 @@ function OrderHistoryCard({
               {order.orderCode}
             </span>
             {order.receiptNumber && (
-              <span className="text-[11px] font-mono-tabular text-[#A8A095]">
+              <span className="text-[11px] font-mono-tabular text-[#ABA295]">
                 · {t.profile.receiptLabel} {order.receiptNumber}
               </span>
             )}
           </div>
-          <p className="text-[11px] text-[#A8A095] mt-0.5">
+          <p className="text-[11px] text-[#ABA295] mt-0.5">
             {formatDateTimeFr(order.createdAt)} · {formatOrderDestination(order)}
           </p>
         </div>
@@ -250,14 +250,16 @@ function OrderHistoryCard({
           <span className="block text-[11px] uppercase tracking-[0.14em] text-[#A8A095]">
             {order.paymentMethod === 'mobile_money' ? t.order.mobileMoney : t.order.cash}
           </span>
-          <button
-            type="button"
-            onClick={() => onViewInvoice(order)}
-            className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.12em] text-[#F7B733] hover:underline cursor-pointer"
-          >
-            <FileText className="w-3.5 h-3.5" />
-            {t.profile.viewInvoice}
-          </button>
+          {order.status === 'payee' && (
+            <button
+              type="button"
+              onClick={() => onViewInvoice(order)}
+              className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.12em] text-[#F7B733] hover:underline cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              {t.profile.viewInvoice}
+            </button>
+          )}
         </div>
         <div className="text-right">
           <span className="font-mono-tabular text-sm font-semibold text-[#F5F2EC]">
@@ -620,14 +622,14 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 12, scale: 0.98 }}
               transition={{ duration: 0.22, ease: EDITORIAL_EASE }}
-              className="relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto bg-[#141413] border border-[#F7B733]/40 p-6 sm:p-7 space-y-5 shadow-2xl"
+              className="relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto bg-[#151412] border border-white/[0.14] p-6 sm:p-8 space-y-5 shadow-2xl shadow-black/70"
             >
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h2 className="font-serif text-2xl text-[#F5F2EC]">
+                  <h2 className="font-display text-2xl sm:text-3xl font-medium text-[#F4EFE6]">
                     {authModalMode === 'login' ? t.auth.loginTitle : t.auth.registerTitle}
                   </h2>
-                  <p className="text-xs text-[#A8A095] mt-1 leading-relaxed">
+                  <p className="text-xs text-[#ABA295] mt-1.5 leading-relaxed">
                     {authModalMode === 'login' ? t.auth.loginSubtitle : t.auth.registerSubtitle}
                   </p>
                 </div>
@@ -635,14 +637,14 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                   type="button"
                   onClick={closeAuthModal}
                   aria-label={t.profile.close}
-                  className="h-9 w-9 border border-white/15 flex items-center justify-center text-[#A8A095] hover:text-[#F5F2EC] cursor-pointer shrink-0"
+                  className="h-9 w-9 border border-white/[0.12] flex items-center justify-center text-[#ABA295] hover:text-[#F4EFE6] hover:border-white/35 transition-colors cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               {authPromptReason && (
-                <div className="border border-[#F7B733]/50 bg-[#F59B0A]/12 px-3.5 py-2.5 text-xs text-[#F7B733] leading-relaxed">
+                <div className="border-l-2 border-[#F59B0A] bg-[#F59B0A]/[0.08] px-3.5 py-2.5 text-xs text-[#F4EFE6]/90 leading-relaxed">
                   {authPromptReason}
                 </div>
               )}
@@ -650,7 +652,7 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
               <div
                 role="tablist"
                 aria-label={t.auth.loginTitle}
-                className="grid grid-cols-2 border border-white/10 bg-[#1A1917]"
+                className="grid grid-cols-2 border-b border-white/[0.1]"
               >
                 <button
                   type="button"
@@ -660,10 +662,10 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                     setAuthError(null);
                     setAuthModalMode('login');
                   }}
-                  className={`py-2.5 text-xs uppercase tracking-[0.14em] transition-colors cursor-pointer ${
+                  className={`py-3 text-[11px] uppercase tracking-[0.18em] border-b-2 -mb-px transition-colors cursor-pointer ${
                     authModalMode === 'login'
-                      ? 'bg-[#F59B0A] text-[#121110] font-semibold'
-                      : 'text-[#A8A095] hover:text-[#F5F2EC]'
+                      ? 'border-[#F59B0A] text-[#F4EFE6] font-semibold'
+                      : 'border-transparent text-[#ABA295] hover:text-[#F4EFE6]'
                   }`}
                 >
                   {t.auth.tabLogin}
@@ -676,10 +678,10 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                     setAuthError(null);
                     setAuthModalMode('register');
                   }}
-                  className={`py-2.5 text-xs uppercase tracking-[0.14em] transition-colors cursor-pointer ${
+                  className={`py-3 text-[11px] uppercase tracking-[0.18em] border-b-2 -mb-px transition-colors cursor-pointer ${
                     authModalMode === 'register'
-                      ? 'bg-[#F59B0A] text-[#121110] font-semibold'
-                      : 'text-[#A8A095] hover:text-[#F5F2EC]'
+                      ? 'border-[#F59B0A] text-[#F4EFE6] font-semibold'
+                      : 'border-transparent text-[#ABA295] hover:text-[#F4EFE6]'
                   }`}
                 >
                   {t.auth.tabRegister}
@@ -734,7 +736,7 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full h-11 bg-[#F59B0A] hover:bg-[#D97706] disabled:opacity-60 text-[#121110] text-xs uppercase tracking-[0.16em] font-semibold transition-colors cursor-pointer"
+                    className="btn-gold w-full h-11 disabled:opacity-60 text-[11px] uppercase tracking-[0.18em] font-semibold cursor-pointer"
                   >
                     {loading ? t.auth.loading : t.auth.submitLogin}
                   </button>
@@ -827,7 +829,7 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full h-11 bg-[#F59B0A] hover:bg-[#D97706] disabled:opacity-60 text-[#121110] text-xs uppercase tracking-[0.16em] font-semibold transition-colors cursor-pointer"
+                    className="btn-gold w-full h-11 disabled:opacity-60 text-[11px] uppercase tracking-[0.18em] font-semibold cursor-pointer"
                   >
                     {loading ? t.auth.loading : t.auth.submitRegister}
                   </button>
@@ -871,7 +873,7 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ duration: 0.26, ease: EDITORIAL_EASE }}
-              className="relative z-10 w-full max-w-lg h-full bg-[#141413] border-l border-[#F7B733]/25 flex flex-col shadow-2xl"
+              className="relative z-10 w-full max-w-lg h-full bg-[#0E0D0C] border-l border-white/[0.1] flex flex-col shadow-2xl shadow-black/70"
             >
               {/* En-tête du profil */}
               <div className="p-5 sm:p-6 border-b border-white/10 flex items-center justify-between gap-4">
@@ -914,7 +916,7 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
               </div>
 
               {/* Onglets */}
-              <div className="grid grid-cols-3 border-b border-white/10 bg-[#111111]">
+              <div className="grid grid-cols-3 border-b border-white/[0.08] bg-[#151412]">
                 {[
                   { id: 'orders' as const, label: t.profile.tabOrders, icon: Package },
                   {
@@ -934,13 +936,13 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                         setProfileMsg(null);
                         setProfileTab(tab.id);
                       }}
-                      className={`py-3 px-2 flex items-center justify-center gap-1.5 text-[11px] uppercase tracking-[0.1em] border-b-2 transition-colors cursor-pointer ${
+                      className={`py-3.5 px-2 flex items-center justify-center gap-1.5 text-[10px] uppercase tracking-[0.14em] border-b-2 transition-colors cursor-pointer ${
                         active
-                          ? 'text-[#F7B733] border-[#F59B0A] bg-[#F59B0A]/5'
-                          : 'text-[#A8A095] border-transparent hover:text-[#F5F2EC]'
+                          ? 'text-[#F4EFE6] border-[#F59B0A] font-semibold'
+                          : 'text-[#ABA295] border-transparent hover:text-[#F4EFE6]'
                       }`}
                     >
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <Icon className="w-3.5 h-3.5 shrink-0" style={active ? { color: accent } : undefined} />
                       <span className="truncate">{tab.label}</span>
                     </button>
                   );
@@ -1075,7 +1077,7 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                               <button
                                 type="button"
                                 onClick={() => setSelectedVoucherResv(resv)}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#F59B0A] hover:bg-[#D97706] text-[#121110] text-[11px] font-semibold uppercase tracking-[0.12em] cursor-pointer"
+                                className="btn-gold inline-flex items-center gap-1.5 px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] cursor-pointer"
                               >
                                 <QrCode className="w-3.5 h-3.5" />
                                 {t.profile.viewVoucherQr}
@@ -1104,14 +1106,14 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                 {profileTab === 'settings' && (
                   <div className="space-y-6">
                     {/* Langue du site entier */}
-                    <div className="border border-white/10 bg-[#1A1917] p-4 space-y-3">
+                    <div className="border border-white/[0.08] bg-[#151412] p-4 space-y-3">
                       <div className="flex items-center gap-2">
-                        <Globe className="w-4 h-4 text-[#F7B733]" />
-                        <h3 className="text-xs uppercase tracking-[0.14em] text-[#F5F2EC] font-medium">
+                        <Globe className="w-4 h-4 text-[#F59B0A]" />
+                        <h3 className="text-[11px] uppercase tracking-[0.18em] text-[#F4EFE6] font-medium">
                           {t.profile.languageTitle}
                         </h3>
                       </div>
-                      <p className="text-xs text-[#A8A095]">{t.profile.languageDesc}</p>
+                      <p className="text-xs text-[#ABA295]">{t.profile.languageDesc}</p>
                       <div className="grid grid-cols-2 gap-2">
                         {(['fr', 'en'] as const).map((code) => {
                           const active = lang === code;
@@ -1120,10 +1122,10 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                               key={code}
                               type="button"
                               onClick={() => handleLanguageChange(code)}
-                              className={`h-10 border text-xs uppercase tracking-[0.14em] flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                              className={`h-10 border text-[11px] uppercase tracking-[0.16em] flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                                 active
-                                  ? 'border-[#F59B0A] bg-[#F59B0A] text-[#121110] font-semibold'
-                                  : 'border-white/15 bg-[#141413] text-[#C9C2B6] hover:border-white/40'
+                                  ? 'btn-gold border-transparent font-semibold'
+                                  : 'border-white/[0.12] bg-[#0E0D0C] text-[#ABA295] hover:border-white/35 hover:text-[#F4EFE6]'
                               }`}
                             >
                               {active && <Check className="w-3.5 h-3.5" />}
@@ -1239,7 +1241,7 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                       <button
                         type="submit"
                         disabled={loading}
-                        className="w-full h-11 bg-[#F59B0A] hover:bg-[#D97706] disabled:opacity-60 text-[#121110] text-xs uppercase tracking-[0.16em] font-semibold transition-colors cursor-pointer"
+                        className="btn-gold w-full h-11 disabled:opacity-60 text-[11px] uppercase tracking-[0.18em] font-semibold cursor-pointer"
                       >
                         {loading ? t.profile.saving : t.profile.saveChanges}
                       </button>
@@ -1263,7 +1265,7 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
         )}
       </AnimatePresence>
 
-      {selectedInvoiceOrder && (
+      {selectedInvoiceOrder && selectedInvoiceOrder.status === 'payee' && (
         <ReceiptModal
           order={selectedInvoiceOrder}
           restaurant={restaurant}

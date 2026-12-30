@@ -41,20 +41,20 @@ export function StrokeRevealHeading({
         <motion.p
           {...triggerProps}
           variants={{
-            hidden: { opacity: 0, y: 12 },
+            hidden: { opacity: 0, y: 10 },
             visible: {
               opacity: 1,
               y: 0,
-              transition: { duration: 0.6, ease: EDITORIAL_EASE },
+              transition: { duration: 0.55, ease: EDITORIAL_EASE },
             },
           }}
-          className="text-sm sm:text-base tracking-[0.14em] font-medium"
+          className="text-[11px] uppercase tracking-[0.26em] font-medium"
           style={{ color: accentColor }}
         >
           {eyebrow}
         </motion.p>
       )}
-      <Tag className={`font-display font-medium tracking-tight ${className}`}>
+      <Tag className={`font-display font-medium tracking-tight headline-balance ${className}`}>
         {lines.map((line, i) => (
           <span key={`${line}-${i}`} className="block relative overflow-hidden">
             {/* Couche contour fantôme animée */}
