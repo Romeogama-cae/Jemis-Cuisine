@@ -1,0 +1,6 @@
+{
+  "name": "Bistro Gombe — Gestion de restaurant QR",
+  "description": "Système de gestion sur mesure et réutilisable pour restaurant à Kinshasa : menu QR client, serveur, cuisine temps réel, caisse et tableau de bord gérant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

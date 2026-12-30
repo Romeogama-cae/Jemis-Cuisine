@@ -1,0 +1,416 @@
+{
+  "restaurant": {
+    "name": "Jemi's Cuisine",
+    "tagline": "Expérience culinaire asiatique & fusion · Restaurant-Lounge",
+    "address": "Galerie La Fontaine, 1er étage, avenue des Batetela, commune de la Gombe, Kinshasa, RDC",
+    "phone": "+243 999 909 365",
+    "secondaryPhone": "+243 991 622 222",
+    "email": "jemiscuisine@gmail.com",
+    "instagramHandle": "@jemis_cuisine",
+    "instagramUrl": "https://www.instagram.com/jemis_cuisine/",
+    "whatsappNumber": "243999909365",
+    "hours": [
+      {
+        "label": "Lundi",
+        "value": "13h00 – 23h55"
+      },
+      {
+        "label": "Mardi",
+        "value": "13h00 – 23h55"
+      },
+      {
+        "label": "Mercredi",
+        "value": "13h00 – 23h55"
+      },
+      {
+        "label": "Jeudi",
+        "value": "13h00 – 23h55"
+      },
+      {
+        "label": "Vendredi",
+        "value": "13h00 – 00h30"
+      },
+      {
+        "label": "Samedi",
+        "value": "13h00 – 00h55"
+      },
+      {
+        "label": "Dimanche",
+        "value": "13h00 – 00h30"
+      }
+    ],
+    "googleRatingLabel": "Environ 4,6/5 sur 140 avis Google recensés",
+    "logoUrl": "/images/jemis_logo_transparent.png",
+    "accentColor": "#F59B0A",
+    "currency": "USD",
+    "usdRateFc": 2850,
+    "receiptFooter": "Merci de votre visite chez Jemi's Cuisine · Galerie La Fontaine, Gombe.",
+    "updatedAt": "2026-12-28T15:31:19.022Z",
+    "facebookUrl": "https://www.facebook.com/profile.php?id=61559804910870"
+  },
+  "categories": [
+    {
+      "id": "cat-teppanyaki",
+      "name": "Teppanyaki",
+      "sortOrder": 1,
+      "isActive": true
+    },
+    {
+      "id": "cat-entrees",
+      "name": "Entrées",
+      "sortOrder": 2,
+      "isActive": true
+    },
+    {
+      "id": "cat-sushi",
+      "name": "Sushi",
+      "sortOrder": 3,
+      "isActive": true
+    },
+    {
+      "id": "cat-japonais",
+      "name": "Plats japonais et asiatiques",
+      "sortOrder": 4,
+      "isActive": true
+    },
+    {
+      "id": "cat-principaux",
+      "name": "Plats principaux",
+      "sortOrder": 5,
+      "isActive": true
+    },
+    {
+      "id": "cat-vegetariens",
+      "name": "Plats végétariens",
+      "sortOrder": 6,
+      "isActive": true
+    },
+    {
+      "id": "cat-boissons",
+      "name": "Boissons",
+      "sortOrder": 7,
+      "isActive": true
+    },
+    {
+      "id": "cat-cocktails",
+      "name": "Cocktails",
+      "sortOrder": 8,
+      "isActive": true
+    },
+    {
+      "id": "cat-desserts",
+      "name": "Desserts",
+      "sortOrder": 9,
+      "isActive": true
+    }
+  ],
+  "menuItems": [
+    {
+      "id": "item-teppan-menu-complet",
+      "categoryId": "cat-teppanyaki",
+      "name": "Menu Teppanyaki complet (par personne)",
+      "description": "Soupe Miso, apéritif au choix (Maki Roll spécialité du chef 3 pcs, Edamame ou Gyoza poulet/végétarien), plat principal (Poulet Teriyaki & Crevettes Jumbo avec nouilles aux œufs et légumes sautés) et choix de glaces. 3 services : 13h00–14h30, 19h00–20h30, 21h30–23h00.",
+      "priceMinor": 8000,
+      "imageUrl": "/assets/aistudio/1798454160802_9d925d86.jpg",
+      "isAvailable": true,
+      "prepMinutes": 25,
+      "sortOrder": 1
+    },
+    {
+      "id": "item-t08-teppan-principaux",
+      "categoryId": "cat-teppanyaki",
+      "name": "T08 · Plats principaux Teppanyaki (au choix)",
+      "description": "Préparés frais par le Chef sur le teppan selon vos préférences : Homard, Crevettes, Saumon, Poulet, Côtelettes d’agneau ou Tofu.",
+      "priceMinor": 3200,
+      "imageUrl": "/assets/aistudio/1798454160802_9d925d86.jpg",
+      "isAvailable": true,
+      "prepMinutes": 20,
+      "sortOrder": 2
+    },
+    {
+      "id": "item-t09-riz-hibachi",
+      "categoryId": "cat-teppanyaki",
+      "name": "T09 · Riz Hibachi",
+      "description": "Riz sauté préparé sur plaque chauffante avec œuf, légumes et assaisonnement japonais léger, sublimé par un arôme fumé et une saveur riche.",
+      "priceMinor": 2500,
+      "imageUrl": null,
+      "isAvailable": true,
+      "prepMinutes": 15,
+      "sortOrder": 3
+    },
+    {
+      "id": "item-t10-udon-teppan",
+      "categoryId": "cat-teppanyaki",
+      "name": "T10 · Nouilles Udon sautées sur teppan",
+      "description": "Épaisses nouilles japonaises udon sautées sur teppan avec légumes et sauce savoureuse, offrant une saveur fumée et riche en umami.",
+      "priceMinor": 2500,
+      "imageUrl": null,
+      "isAvailable": true,
+      "prepMinutes": 15,
+      "sortOrder": 4
+    },
+    {
+      "id": "item-dimsum-vapeur",
+      "categoryId": "cat-entrees",
+      "name": "Dim sums vapeur en panier bambou",
+      "description": "Bouchées vapeur maison servies chaudes avec trio de sauces pimentées et herbes fraîches.",
+      "priceMinor": 1600,
+      "imageUrl": "/assets/aistudio/1798454235424_96fe88be.jpg",
+      "isAvailable": true,
+      "prepMinutes": 14,
+      "sortOrder": 1
+    },
+    {
+      "id": "item-bao-maison",
+      "categoryId": "cat-entrees",
+      "name": "Bao artisanal de la maison",
+      "description": "Brioche vapeur moelleuse présentée sur assiette vert émeraude dorée.",
+      "priceMinor": 1400,
+      "imageUrl": "/assets/aistudio/1798454186557_a1c6edf6.jpg",
+      "isAvailable": true,
+      "prepMinutes": 12,
+      "sortOrder": 2
+    },
+    {
+      "id": "item-poulpe-grille",
+      "categoryId": "cat-entrees",
+      "name": "Tentacule de poulpe grillé & salade",
+      "description": "Poulpe saisi sur le gril, servi sur lit de salade croquante et radis finement tranchés.",
+      "priceMinor": 2400,
+      "imageUrl": "/assets/aistudio/1798454170696_1c386217.jpg",
+      "isAvailable": true,
+      "prepMinutes": 16,
+      "sortOrder": 3
+    },
+    {
+      "id": "item-sushi-plateau",
+      "categoryId": "cat-sushi",
+      "name": "Grand plateau Sushi & Sashimi",
+      "description": "Assortiment sur glace de sashimi de saumon et thon, nigiri crevette et makis signature décorés de fleurs comestibles.",
+      "priceMinor": 5500,
+      "imageUrl": "/assets/aistudio/1798454151831_b8d84703.jpg",
+      "isAvailable": true,
+      "prepMinutes": 20,
+      "sortOrder": 1
+    },
+    {
+      "id": "item-sushi-baquet",
+      "categoryId": "cat-sushi",
+      "name": "Assortiment Maki & Sashimi en baquet japonais",
+      "description": "Sélection de rolls croustillants, nigiri et sashimi présentés sous dôme sur glace pilée.",
+      "priceMinor": 4200,
+      "imageUrl": "/assets/aistudio/1798454136438_2c70bd83.jpg",
+      "isAvailable": true,
+      "prepMinutes": 20,
+      "sortOrder": 2
+    },
+    {
+      "id": "item-bento-saumon",
+      "categoryId": "cat-japonais",
+      "name": "Bento japonais saumon & accompagnements",
+      "description": "Coffret laqué comprenant nigiri et makis au saumon, brocolis sautés, gingembre mariné et wasabi.",
+      "priceMinor": 2800,
+      "imageUrl": "/assets/aistudio/1798454175128_4b26a2e8.jpg",
+      "isAvailable": true,
+      "prepMinutes": 18,
+      "sortOrder": 1
+    },
+    {
+      "id": "item-dimsum-plat-epice",
+      "categoryId": "cat-japonais",
+      "name": "Duo Dim sums & plat sauté épicé",
+      "description": "Assortiment de dim sums vapeur accompagné d’un plat mijoté relevé aux poivrons et cébette.",
+      "priceMinor": 2600,
+      "imageUrl": "/assets/aistudio/1798454215074_f2d1d243.jpg",
+      "isAvailable": true,
+      "prepMinutes": 18,
+      "sortOrder": 2
+    },
+    {
+      "id": "item-poulet-grille",
+      "categoryId": "cat-principaux",
+      "name": "Poulet grillé mariné sur bambou",
+      "description": "Demi-poulet mariné aux épices maison, grillé et servi sur natte de bambou avec citron grillé.",
+      "priceMinor": 2200,
+      "imageUrl": "/assets/aistudio/1798454147155_9341ae28.jpg",
+      "isAvailable": true,
+      "prepMinutes": 22,
+      "sortOrder": 1
+    },
+    {
+      "id": "item-veggie-tofu",
+      "categoryId": "cat-vegetariens",
+      "name": "Assiette végétarienne Tofu & légumes sautés",
+      "description": "Options végétariennes au tofu, edamame, gyozas aux légumes et légumes sautés.",
+      "priceMinor": 1800,
+      "imageUrl": "/assets/aistudio/1798454183695_c312f099.jpg",
+      "isAvailable": true,
+      "prepMinutes": 15,
+      "sortOrder": 1
+    },
+    {
+      "id": "item-boisson-maison",
+      "categoryId": "cat-boissons",
+      "name": "Boissons fraîches & thés glacés",
+      "description": "Sélection de boissons sans alcool, eaux et infusions fraîches de la maison.",
+      "priceMinor": 600,
+      "imageUrl": null,
+      "isAvailable": true,
+      "prepMinutes": 4,
+      "sortOrder": 1
+    },
+    {
+      "id": "item-cocktail-merry-mess",
+      "categoryId": "cat-cocktails",
+      "name": "Merry Mess (Collection Signature Noël)",
+      "description": "La richesse du cognac rencontre la douceur des pommes rouges caramélisées, relevée par une touche de citron jaune et la fraîcheur d’un jus d’ananas clarifié.",
+      "priceMinor": 2500,
+      "imageUrl": "/assets/aistudio/1798454194602_a19b5f07.jpg",
+      "isAvailable": true,
+      "prepMinutes": 6,
+      "sortOrder": 1
+    },
+    {
+      "id": "item-cocktail-snowy-mood",
+      "categoryId": "cat-cocktails",
+      "name": "Snowy Mood (Collection Signature Noël)",
+      "description": "L’acidité délicate de la cranberry s’allie à l’onctuosité de la crème de coco et du lait concentré, sublimée par notre sirop de cerise maison et une fine pluie de poudre de coco.",
+      "priceMinor": 2500,
+      "imageUrl": "/assets/aistudio/1798454179403_6db9428e.jpg",
+      "isAvailable": true,
+      "prepMinutes": 6,
+      "sortOrder": 2
+    },
+    {
+      "id": "item-cocktail-jingle-trouble",
+      "categoryId": "cat-cocktails",
+      "name": "Jingle Trouble (Collection Signature Noël)",
+      "description": "Une infusion de cerises rouges apporte une touche fruitée et mystérieuse au champagne. Des bulles élégantes et une robe festive.",
+      "priceMinor": 2500,
+      "imageUrl": "/assets/aistudio/1798454222603_ea9e6644.jpg",
+      "isAvailable": true,
+      "prepMinutes": 6,
+      "sortOrder": 3
+    },
+    {
+      "id": "item-t11-banane-flambee",
+      "categoryId": "cat-desserts",
+      "name": "T11 · Banane flambée",
+      "description": "Dessert Teppanyaki flambé devant vous par le Chef.",
+      "priceMinor": 1500,
+      "imageUrl": "/assets/aistudio/1798454166074_5a26e8d8.jpg",
+      "isAvailable": true,
+      "prepMinutes": 10,
+      "sortOrder": 1
+    },
+    {
+      "id": "item-t12-glace-tempura",
+      "categoryId": "cat-desserts",
+      "name": "T12 · Glace tempura",
+      "description": "Glace enrobée d’une fine pâte croustillante, servie minute.",
+      "priceMinor": 1500,
+      "imageUrl": null,
+      "isAvailable": true,
+      "prepMinutes": 10,
+      "sortOrder": 2
+    },
+    {
+      "id": "item-t13-fruits-saison",
+      "categoryId": "cat-desserts",
+      "name": "T13 · Assortiment de fruits de saison",
+      "description": "Sélection fraîche de fruits de saison dressée minute.",
+      "priceMinor": 2000,
+      "imageUrl": null,
+      "isAvailable": true,
+      "prepMinutes": 8,
+      "sortOrder": 3
+    }
+  ],
+  "tables": [
+    {
+      "id": "tbl-1",
+      "code": "T01",
+      "label": "Table 01",
+      "zone": "Salle principale",
+      "capacity": 4,
+      "isActive": true
+    },
+    {
+      "id": "tbl-2",
+      "code": "T02",
+      "label": "Table 02",
+      "zone": "Salle principale",
+      "capacity": 4,
+      "isActive": true
+    },
+    {
+      "id": "tbl-3",
+      "code": "T03",
+      "label": "Table 03",
+      "zone": "Espace lounge",
+      "capacity": 2,
+      "isActive": true
+    },
+    {
+      "id": "tbl-4",
+      "code": "T04",
+      "label": "Table 04",
+      "zone": "Espace lounge",
+      "capacity": 6,
+      "isActive": true
+    },
+    {
+      "id": "tbl-5",
+      "code": "T05",
+      "label": "Table 05",
+      "zone": "Table de groupe",
+      "capacity": 8,
+      "isActive": true
+    }
+  ],
+  "staffUsers": [],
+  "orders": [],
+  "cancellations": [],
+  "closings": [],
+  "reservations": [],
+  "inquiries": [],
+  "experiences": [
+    {
+      "id": "exp-teppanyaki-show",
+      "category": "Teppanyaki Live",
+      "title": "Menu Teppanyaki — 80 $ / personne",
+      "summary": "Un spectacle culinaire en direct sur plaque chauffante : Soupe Miso, apéritif au choix, Poulet Teriyaki & Crevettes Jumbo, choix de glaces.",
+      "body": "Vivez l'expérience Teppanyaki préparée devant vous par notre Chef au 1er étage de la Galerie La Fontaine. Trois services quotidiens : Premier service (13h00 à 14h30), Deuxième service (19h00 à 20h30) et Troisième service (21h30 à 23h00). Il est recommandé de réserver à l'avance.",
+      "imageUrl": "/assets/aistudio/1798454160802_9d925d86.jpg",
+      "scheduleLabel": "3 services · 13h · 19h · 21h30",
+      "createdAt": "2026-12-28T15:31:19.023Z"
+    },
+    {
+      "id": "exp-cocktails-noel",
+      "category": "Cocktails Signature",
+      "title": "Collection de Cocktails Signature de Noël",
+      "summary": "Découvrez Merry Mess, Snowy Mood et Jingle Trouble — trois créations festives proposées à 25 $ au bar lounge.",
+      "body": "Merry Mess (cognac, pommes rouges caramélisées, citron jaune, ananas clarifié) · Snowy Mood (cranberry, crème de coco, lait concentré, sirop de cerise maison) · Jingle Trouble (infusion de cerises rouges et champagne). À déguster dans l'ambiance lounge de Jemi's Cuisine.",
+      "imageUrl": "/assets/aistudio/1798454194602_a19b5f07.jpg",
+      "scheduleLabel": "25 $ · Édition festive",
+      "createdAt": "2026-12-28T15:31:19.023Z"
+    },
+    {
+      "id": "exp-sushi-lounge",
+      "category": "Cuisine japonaise",
+      "title": "Plateaux Sushi, Sashimi & Dim Sums",
+      "summary": "Grandes compositions de sushis sur glace, bentos japonais, dim sums vapeur en panier bambou et créations fusion.",
+      "body": "Dans notre salle aux arches illuminées et banquettes vert émeraude à la Gombe, partagez nos plateaux sushi, sashimis, dim sums et spécialités grillées. Les tarifs individuels non affichés sur les cartes transmises restent administrables directement par la direction.",
+      "imageUrl": "/assets/aistudio/1798454151831_b8d84703.jpg",
+      "scheduleLabel": "Service dès 13h00",
+      "createdAt": "2026-12-28T15:31:19.023Z"
+    }
+  ],
+  "receiptSeq": 0,
+  "orderSeq": 1000,
+  "reservationSeq": 1002,
+  "inquirySeq": 1000,
+  "reviews": [],
+  "customerUsers": [],
+  "customerSessions": []
+}

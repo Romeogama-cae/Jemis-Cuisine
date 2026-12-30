@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+:root {
+  --brand-accent: #F59B0A;
+  --brand-accent-hover: #D97706;
+  --brand-accent-soft: rgba(245, 155, 10, 0.14);
+  --canvas: #121110;
+  --canvas-deep: #0D0C0B;
+  --surface: #1A1917;
+  --surface-elevated: #22201D;
+  --ink: #EFEAE2;
+  --ink-gold: #F7B733;
+  --ink-muted: #A89F92;
+  --hairline: rgba(247, 183, 51, 0.16);
+}
+
+html,
+body {
+  background-color: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-dm-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-playfair), Georgia, serif;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-gold {
+  color: var(--ink-gold);
+}
+
+.btn-editorial {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(245, 242, 236, 0.55);
+  color: #F5F2EC;
+  transition: color 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.28s ease;
+}
+.btn-editorial::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: #F5F2EC;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 0;
+}
+.btn-editorial:hover::before {
+  transform: scaleX(1);
+}
+.btn-editorial:hover {
+  color: #111111;
+  border-color: #F5F2EC;
+}
+.btn-editorial > span {
+  position: relative;
+  z-index: 1;
+}
+
+/* Contrôles sombres propres */
+input,
+select,
+textarea {
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Impression thermique 80mm pour reçu & planche QR (noir sur blanc strict) */
+@media print {
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .receipt-print-area {
+    width: 78mm !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+  .qr-print-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 16px !important;
+  }
+}
