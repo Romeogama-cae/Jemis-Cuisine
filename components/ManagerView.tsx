@@ -19,6 +19,8 @@ import {
   ExternalLink,
   Star,
   Trash2,
+  UserCheck,
+  X,
 } from 'lucide-react';
 import type {
   CustomerReview,
@@ -60,16 +62,27 @@ export function ManagerView({
   const [report, setReport] = useState<ManagerReport | null>(null);
   const [users, setUsers] = useState<PublicStaffUser[]>([]);
   const [reservations, setReservations] = useState<ReservationRequest[]>([]);
+  const [waiters, setWaiters] = useState<{ id: string; fullName: string; username: string }[]>([]);
   const [reviews, setReviews] = useState<CustomerReview[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [newReservationAlert, setNewReservationAlert] = useState<ReservationRequest | null>(null);
   const seenReservationIdsRef = useRef<Set<string> | null>(null);
 
+  // Modale validation + choix du serveur (ou refus avec note au client)
+  const [resvAction, setResvAction] = useState<{
+    reservation: ReservationRequest;
+    status: ReservationStatus;
+  } | null>(null);
+  const [selectedWaiterId, setSelectedWaiterId] = useState<string>('all');
+  const [resvResponseNote, setResvResponseNote] = useState('');
+  const [resvBusy, setResvBusy] = useState(false);
+
   // Formulaire ajout compte employé
   const [newStaffName, setNewStaffName] = useState('');
   const [newStaffRole, setNewStaffRole] = useState<StaffRole>('serveur');
   const [newStaffEmail, setNewStaffEmail] = useState('');
+  const [newStaffPhone, setNewStaffPhone] = useState('');
   const [newStaffPassword, setNewStaffPassword] = useState('');
   const [newStaffConfirmPassword, setNewStaffConfirmPassword] = useState('');
   const [resetTarget, setResetTarget] = useState<PublicStaffUser | null>(null);
@@ -114,6 +127,7 @@ export function ManagerView({
       if (resvRes.ok) {
         const resvJson = await resvRes.json();
         applyReservations(resvJson.reservations || []);
+        if (Array.isArray(resvJson.waiters)) setWaiters(resvJson.waiters);
       }
       if (revRes.ok) {
         const revJson = await revRes.json();
@@ -145,7 +159,10 @@ export function ManagerView({
           }
           if (resvRes.ok) {
             const resvJson = await resvRes.json();
-            if (active) applyReservations(resvJson.reservations || []);
+            if (active) {
+              applyReservations(resvJson.reservations || []);
+              if (Array.isArray(resvJson.waiters)) setWaiters(resvJson.waiters);
+            }
           }
           if (revRes.ok) {
             const revJson = await revRes.json();
@@ -165,7 +182,10 @@ export function ManagerView({
         authFetch('/api/staff/reservations', { cache: 'no-store' })
           .then((res) => (res.ok ? res.json() : null))
           .then((json) => {
-            if (active && json) applyReservations(json.reservations || []);
+            if (active && json) {
+              applyReservations(json.reservations || []);
+              if (Array.isArray(json.waiters)) setWaiters(json.waiters);
+            }
           })
           .catch(() => {});
       }
@@ -193,19 +213,72 @@ export function ManagerView({
     setTimeout(() => setMessage((cur) => (cur === msg ? null : cur)), 3500);
   };
 
-  const updateReservation = async (id: string, status: ReservationStatus) => {
-    const res = await authFetch('/api/staff/reservations', {
-      method: 'PATCH',
-      body: JSON.stringify({ id, status }),
-    });
-    if (!res.ok) {
-      const j = await res.json();
-      setError(j.error || 'Impossible de mettre à jour la réservation.');
+  const openResvModal = (reservation: ReservationRequest, status: ReservationStatus) => {
+    setError(null);
+    setResvAction({ reservation, status });
+    setResvResponseNote(reservation.responseNote || '');
+    if (status === 'confirmee') {
+      const existingValid =
+        reservation.assignedWaiterId &&
+        waiters.some((w) => w.id === reservation.assignedWaiterId);
+      setSelectedWaiterId(
+        existingValid
+          ? (reservation.assignedWaiterId as string)
+          : waiters.length > 0
+          ? waiters[0].id
+          : 'all'
+      );
+    } else {
+      setSelectedWaiterId('all');
+    }
+  };
+
+  const submitReservationAction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resvAction || resvBusy) return;
+    if (
+      resvAction.status === 'confirmee' &&
+      waiters.length > 0 &&
+      (!selectedWaiterId || selectedWaiterId === 'all')
+    ) {
+      setError('Veuillez choisir le serveur désigné pour cette réservation.');
       return;
     }
-    setNewReservationAlert((cur) => (cur?.id === id ? null : cur));
-    await loadData();
-    flash(status === 'confirmee' ? 'Réservation confirmée.' : 'Réservation refusée.');
+    setResvBusy(true);
+    setError(null);
+    try {
+      const res = await authFetch('/api/staff/reservations', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          id: resvAction.reservation.id,
+          status: resvAction.status,
+          responseNote: resvResponseNote.trim(),
+          assignedWaiterId: resvAction.status === 'confirmee' ? selectedWaiterId : null,
+        }),
+      });
+      const j = await res.json();
+      if (!res.ok) {
+        setError(j.error || 'Impossible de mettre à jour la réservation.');
+        return;
+      }
+      setNewReservationAlert((cur) => (cur?.id === resvAction.reservation.id ? null : cur));
+      const confirmedName = j.reservation?.assignedWaiterName;
+      const doneStatus = resvAction.status;
+      setResvAction(null);
+      setResvResponseNote('');
+      await loadData();
+      flash(
+        doneStatus === 'confirmee'
+          ? confirmedName
+            ? `Réservation confirmée, notifiée au client et transférée à ${confirmedName}.`
+            : 'Réservation confirmée, notifiée au client et transférée à l’équipe de salle.'
+          : 'Réservation refusée et client informé.'
+      );
+    } catch {
+      setError('Erreur réseau lors de la mise à jour.');
+    } finally {
+      setResvBusy(false);
+    }
   };
 
   const moderateReview = async (
@@ -243,6 +316,7 @@ export function ManagerView({
         fullName: newStaffName.trim(),
         role: newStaffRole,
         email: newStaffEmail.trim(),
+        phone: newStaffPhone.trim() || undefined,
         password: newStaffPassword,
         confirmPassword: newStaffConfirmPassword,
       }),
@@ -254,6 +328,7 @@ export function ManagerView({
     }
     setNewStaffName('');
     setNewStaffEmail('');
+    setNewStaffPhone('');
     setNewStaffPassword('');
     setNewStaffConfirmPassword('');
     await loadData();
@@ -674,7 +749,7 @@ export function ManagerView({
                 Réservations ({reservations.length})
               </h2>
               <p className="text-xs text-[#A89F92] mt-0.5">
-                Demandes reçues depuis le site public et partagées avec l’équipe en salle.
+                Toutes les demandes clients arrivent ici. Validez-les pour informer le client et les transférer au serveur choisi.
               </p>
             </div>
             <Link
@@ -696,8 +771,8 @@ export function ManagerView({
                     <th className="py-2.5 pr-4 font-medium">Client</th>
                     <th className="py-2.5 pr-4 font-medium">Date & heure</th>
                     <th className="py-2.5 pr-4 font-medium">Pers. / Espace</th>
-                    <th className="py-2.5 pr-4 font-medium">Statut</th>
-                    <th className="py-2.5 text-right font-medium">Validation</th>
+                    <th className="py-2.5 pr-4 font-medium">Statut & serveur</th>
+                    <th className="py-2.5 text-right font-medium">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F7B733]/10">
@@ -723,6 +798,11 @@ export function ManagerView({
                         {r.notes && (
                           <div className="text-xs text-[#C9C2B6] mt-1">« {r.notes} »</div>
                         )}
+                        {r.responseNote && (
+                          <div className="text-[11px] text-[#F7B733] mt-1">
+                            Note client : {r.responseNote}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 pr-4 font-mono-tabular text-xs">
                         {r.date} à {r.time}
@@ -730,7 +810,7 @@ export function ManagerView({
                       <td className="py-3 pr-4 text-xs">
                         {r.partySize} pers. · {r.zone}
                       </td>
-                      <td className="py-3 pr-4 text-xs">
+                      <td className="py-3 pr-4 text-xs space-y-1">
                         <span
                           className={`inline-block px-2.5 py-1 rounded-full border ${
                             r.status === 'confirmee'
@@ -746,23 +826,42 @@ export function ManagerView({
                             ? 'Refusée'
                             : 'En attente'}
                         </span>
+                        {r.status === 'confirmee' && (
+                          <div className="space-y-1">
+                            <div className="text-[11px] text-[#C9C2B6] flex items-center gap-1">
+                              <UserCheck className="w-3.5 h-3.5 text-[#86EFAC] shrink-0" />
+                              <span>
+                                {r.assignedWaiterName
+                                  ? `Transférée à ${r.assignedWaiterName}`
+                                  : 'Transférée à tous les serveurs'}
+                              </span>
+                            </div>
+                            {r.voucherCode && (
+                              <div className="font-mono-tabular text-[10px] text-[#F7B733]">
+                                {r.voucherType === 'bon_paiement' ? 'Bon paiement' : 'Bon confirmation'} : {r.voucherCode}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 text-right whitespace-nowrap">
                         <div className="inline-flex gap-2">
-                          {r.status !== 'confirmee' && (
-                            <button
-                              type="button"
-                              onClick={() => updateReservation(r.id, 'confirmee')}
-                              className="min-h-[34px] px-3 rounded-lg text-xs font-semibold text-[#121110] cursor-pointer"
-                              style={{ backgroundColor: accent }}
-                            >
-                              Confirmer
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => openResvModal(r, 'confirmee')}
+                            className={`min-h-[34px] px-3 rounded-lg text-xs cursor-pointer ${
+                              r.status === 'confirmee'
+                                ? 'border border-[#F7B733]/35 text-[#F7B733] hover:bg-[#2A241A]'
+                                : 'font-semibold text-[#121110]'
+                            }`}
+                            style={r.status === 'confirmee' ? undefined : { backgroundColor: accent }}
+                          >
+                            {r.status === 'confirmee' ? 'Changer serveur' : 'Valider & transférer'}
+                          </button>
                           {r.status !== 'annulee' && (
                             <button
                               type="button"
-                              onClick={() => updateReservation(r.id, 'annulee')}
+                              onClick={() => openResvModal(r, 'annulee')}
                               className="min-h-[34px] px-3 rounded-lg text-xs border border-[#991B1B]/70 text-[#FCA5A5] cursor-pointer"
                             >
                               Refuser
@@ -933,6 +1032,13 @@ export function ManagerView({
               className="min-h-[42px] px-3 rounded-xl border border-[#F7B733]/18 bg-[#121110] text-[#EFEAE2] text-sm"
             />
             <input
+              type="tel"
+              placeholder={newStaffRole === 'livreur' ? 'Téléphone livreur (recommandé)' : 'Téléphone (optionnel)'}
+              value={newStaffPhone}
+              onChange={(e) => setNewStaffPhone(e.target.value)}
+              className="min-h-[42px] px-3 rounded-xl border border-[#F7B733]/18 bg-[#121110] text-[#EFEAE2] text-sm"
+            />
+            <input
               required
               type="password"
               minLength={6}
@@ -981,7 +1087,10 @@ export function ManagerView({
                       <td className="py-3 px-4 font-mono-tabular text-xs text-[#F7B733]">
                         {u.username}
                       </td>
-                      <td className="py-3 px-4 text-xs text-[#A89F92]">{u.email || '—'}</td>
+                      <td className="py-3 px-4 text-xs text-[#A89F92]">
+                        <div>{u.email || '—'}</div>
+                        {u.phone && <div className="font-mono-tabular text-[11px] text-[#F7B733]/80">{u.phone}</div>}
+                      </td>
                       <td className="py-3 px-4 text-xs">{ROLE_LABELS[u.role]}</td>
                       <td className="py-3 px-4 text-xs whitespace-nowrap">
                         {status === 'pending' && (
@@ -1122,6 +1231,122 @@ export function ManagerView({
               </button>
             </form>
           )}
+        </div>
+      )}
+
+      {/* Modale de validation & choix du serveur / refus réservation */}
+      {resvAction && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={submitReservationAction}
+            className="bg-[#1A1917] border border-[#F7B733]/35 rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="font-display font-bold text-lg text-[#F7B733]">
+                  {resvAction.status === 'confirmee'
+                    ? 'Valider & transférer la réservation'
+                    : 'Refuser la réservation'}
+                </h3>
+                <p className="text-xs text-[#A8A095] mt-1">
+                  {resvAction.reservation.reservationCode} · {resvAction.reservation.customerName} ({resvAction.reservation.partySize} pers. le {resvAction.reservation.date} à {resvAction.reservation.time})
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Fermer"
+                onClick={() => setResvAction(null)}
+                className="h-9 w-9 rounded-lg border border-white/15 flex items-center justify-center text-[#A8A095] hover:text-[#F8F1E4] cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {resvAction.status === 'confirmee' && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="mgr-waiter-select"
+                  className="block text-xs font-medium text-[#EFEAE2]"
+                >
+                  Choisir le serveur destinataire {waiters.length > 0 ? '*' : ''}
+                </label>
+                <select
+                  id="mgr-waiter-select"
+                  required={waiters.length > 0}
+                  value={selectedWaiterId}
+                  onChange={(e) => setSelectedWaiterId(e.target.value)}
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-[#F7B733]/25 bg-[#121110] text-sm text-[#EFEAE2] focus:outline-none focus:border-[#F59B0A]"
+                >
+                  {waiters.length === 0 && (
+                    <option value="all">
+                      Équipe de salle (aucun compte serveur actif)
+                    </option>
+                  )}
+                  {waiters.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.fullName} (@{w.username})
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-[#A89F92]">
+                  {resvAction.reservation.paymentChoice === 'express'
+                    ? 'Un bon de paiement avec QR code et identifiant unique sera généré pour le client.'
+                    : 'Un bon de confirmation de réservation avec QR code sera généré pour le client.'}{' '}
+                  Le serveur choisi recevra immédiatement cette réservation dans son espace.
+                </p>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="mgr-resv-note"
+                className="block text-xs font-medium text-[#EFEAE2]"
+              >
+                {resvAction.status === 'confirmee'
+                  ? 'Message affiché au client & au serveur (optionnel)'
+                  : 'Motif communiqué au client (optionnel)'}
+              </label>
+              <textarea
+                id="mgr-resv-note"
+                rows={3}
+                maxLength={300}
+                value={resvResponseNote}
+                onChange={(e) => setResvResponseNote(e.target.value)}
+                placeholder={
+                  resvAction.status === 'confirmee'
+                    ? 'Ex. Table préparée en terrasse, merci d’arriver 10 min avant.'
+                    : 'Ex. Créneau complet, merci de choisir un autre horaire.'
+                }
+                className="w-full px-3 py-2.5 rounded-xl border border-[#F7B733]/25 bg-[#121110] text-sm text-[#EFEAE2] placeholder:text-[#7D766B] focus:outline-none focus:border-[#F59B0A]"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setResvAction(null)}
+                className="min-h-[42px] px-4 rounded-xl border border-white/15 text-xs text-[#C9C2B6] hover:text-[#F8F1E4] cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={resvBusy}
+                className={`min-h-[42px] px-5 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-60 ${
+                  resvAction.status === 'annulee'
+                    ? 'bg-[#991B1B] text-[#FECACA]'
+                    : 'text-[#121110]'
+                }`}
+                style={resvAction.status === 'confirmee' ? { backgroundColor: accent } : undefined}
+              >
+                {resvBusy
+                  ? 'Envoi…'
+                  : resvAction.status === 'confirmee'
+                  ? 'Valider & transférer'
+                  : 'Confirmer le refus'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

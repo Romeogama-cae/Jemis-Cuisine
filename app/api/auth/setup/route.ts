@@ -8,7 +8,7 @@ import { getStore, persistStore, sanitizeUser } from '@/lib/server/store';
 const setupSchema = z
   .object({
     fullName: z.string().trim().min(2, 'Nom complet requis (2 caractères minimum).').max(80),
-    role: z.enum(['serveur', 'cuisine', 'caisse', 'gerant']).default('gerant'),
+    role: z.enum(['serveur', 'cuisine', 'caisse', 'livreur', 'gerant']).default('gerant'),
     username: z
       .string()
       .trim()
@@ -17,6 +17,7 @@ const setupSchema = z
       .regex(/^[a-zA-Z0-9._-]+$/)
       .optional(),
     email: z.string().trim().email('Adresse e-mail invalide.').max(120),
+    phone: z.string().trim().max(30).optional().or(z.literal('')).nullable(),
     password: z.string().min(6, 'Mot de passe de 6 caractères minimum.').max(128),
     confirmPassword: z.string().min(6).max(128),
   })
@@ -42,8 +43,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { fullName, role, username, email, password } = parsed.data;
+    const { fullName, role, username, email, phone, password } = parsed.data;
     const cleanEmail = email.toLowerCase();
+    const cleanPhone = (phone || '').trim() || null;
 
     if (store.staffUsers.some((u) => u.email && u.email.toLowerCase() === cleanEmail)) {
       return NextResponse.json(
@@ -73,6 +75,7 @@ export async function POST(req: NextRequest) {
       id: crypto.randomUUID(),
       username: resolvedUsername,
       email: cleanEmail,
+      phone: cleanPhone,
       fullName,
       role,
       approvalStatus: autoApprove ? ('approved' as const) : ('pending' as const),

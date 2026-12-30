@@ -50,6 +50,8 @@ interface CustomerAuthContextValue {
   authPromptReason: string | null;
   profileDrawerOpen: boolean;
   profileTab: CustomerProfileTab;
+  reservationNotice: ReservationRequest | null;
+  dismissReservationNotice: () => void;
   openAuthModal: (mode?: CustomerAuthModalMode, reason?: string | null) => void;
   closeAuthModal: () => void;
   setAuthModalMode: (mode: CustomerAuthModalMode) => void;
@@ -83,6 +85,8 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
   const [authPromptReason, setAuthPromptReason] = useState<string | null>(null);
   const [profileDrawerOpen, setProfileDrawerOpen] = useState(false);
   const [profileTab, setProfileTab] = useState<CustomerProfileTab>('orders');
+  const [reservationNotice, setReservationNotice] = useState<ReservationRequest | null>(null);
+  const prevResvStatusRef = useRef<Map<string, ReservationRequest['status']> | null>(null);
 
   useEffect(() => {
     tokenRef.current = token;
@@ -119,7 +123,24 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
       const data = await res.json();
       if (data.customer) setCustomer(data.customer);
       if (Array.isArray(data.orders)) setOrders(data.orders);
-      if (Array.isArray(data.reservations)) setReservations(data.reservations);
+      if (Array.isArray(data.reservations)) {
+        const nextList = data.reservations as ReservationRequest[];
+        const prevMap = prevResvStatusRef.current;
+        if (prevMap !== null) {
+          const changed = nextList.find((r) => {
+            const oldStatus = prevMap.get(r.id);
+            return (
+              oldStatus === 'en_attente' &&
+              (r.status === 'confirmee' || r.status === 'annulee')
+            );
+          });
+          if (changed) {
+            setReservationNotice(changed);
+          }
+        }
+        prevResvStatusRef.current = new Map(nextList.map((r) => [r.id, r.status]));
+        setReservations(nextList);
+      }
     } catch {
       // Silencieux en cas de micro-coupure réseau
     }
@@ -191,7 +212,11 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
         setToken(data.token);
         setCustomer(data.customer);
         setOrders(Array.isArray(data.orders) ? data.orders : []);
-        setReservations(Array.isArray(data.reservations) ? data.reservations : []);
+        const nextResv = Array.isArray(data.reservations)
+          ? (data.reservations as ReservationRequest[])
+          : [];
+        prevResvStatusRef.current = new Map(nextResv.map((r) => [r.id, r.status]));
+        setReservations(nextResv);
         if (data.customer?.language === 'fr' || data.customer?.language === 'en') {
           setLang(data.customer.language);
         }
@@ -224,7 +249,11 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
         setToken(data.token);
         setCustomer(data.customer);
         setOrders(Array.isArray(data.orders) ? data.orders : []);
-        setReservations(Array.isArray(data.reservations) ? data.reservations : []);
+        const nextResv = Array.isArray(data.reservations)
+          ? (data.reservations as ReservationRequest[])
+          : [];
+        prevResvStatusRef.current = new Map(nextResv.map((r) => [r.id, r.status]));
+        setReservations(nextResv);
         if (data.customer?.language === 'fr' || data.customer?.language === 'en') {
           setLang(data.customer.language);
         }
@@ -247,6 +276,8 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
     setCustomer(null);
     setOrders([]);
     setReservations([]);
+    setReservationNotice(null);
+    prevResvStatusRef.current = null;
     setProfileDrawerOpen(false);
     if (activeToken) {
       try {
@@ -321,6 +352,10 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
     setProfileDrawerOpen(false);
   }, []);
 
+  const dismissReservationNotice = useCallback(() => {
+    setReservationNotice(null);
+  }, []);
+
   return (
     <CustomerAuthContext.Provider
       value={{
@@ -334,6 +369,8 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
         authPromptReason,
         profileDrawerOpen,
         profileTab,
+        reservationNotice,
+        dismissReservationNotice,
         openAuthModal,
         closeAuthModal,
         setAuthModalMode,

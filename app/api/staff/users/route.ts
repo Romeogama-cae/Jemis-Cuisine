@@ -17,8 +17,9 @@ const createUserSchema = z
       .max(40)
       .regex(/^[a-zA-Z0-9._-]+$/)
       .optional(),
-    role: z.enum(['serveur', 'cuisine', 'caisse', 'gerant']),
+    role: z.enum(['serveur', 'cuisine', 'caisse', 'livreur', 'gerant']),
     email: z.string().trim().email('Adresse e-mail invalide.').max(120),
+    phone: z.string().trim().max(30).optional().or(z.literal('')).nullable(),
     password: z.string().min(6, 'Mot de passe de 6 caractères minimum.').max(128),
     confirmPassword: z.string().min(6).max(128),
   })
@@ -31,7 +32,8 @@ const patchUserSchema = z.object({
   id: z.string().min(1),
   fullName: z.string().trim().min(2).max(80).optional(),
   email: z.string().trim().email().max(120).optional(),
-  role: z.enum(['serveur', 'cuisine', 'caisse', 'gerant']).optional(),
+  phone: z.string().trim().max(30).optional().or(z.literal('')).nullable(),
+  role: z.enum(['serveur', 'cuisine', 'caisse', 'livreur', 'gerant']).optional(),
   approvalStatus: z.enum(['pending', 'approved', 'rejected']).optional(),
   isActive: z.boolean().optional(),
   newPassword: z.string().min(6).max(128).optional(),
@@ -90,6 +92,7 @@ export async function POST(req: NextRequest) {
       id: crypto.randomUUID(),
       username: cleanUsername,
       email: cleanEmail,
+      phone: (parsed.data.phone || '').trim() || null,
       fullName: parsed.data.fullName,
       role: parsed.data.role,
       approvalStatus: 'approved' as const,
@@ -144,6 +147,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (parsed.data.fullName !== undefined) user.fullName = parsed.data.fullName;
+    if (parsed.data.phone !== undefined) user.phone = (parsed.data.phone || '').trim() || null;
     if (parsed.data.role !== undefined) user.role = parsed.data.role;
     if (parsed.data.approvalStatus !== undefined) {
       user.approvalStatus = parsed.data.approvalStatus;

@@ -11,6 +11,8 @@ import {
   Phone,
   Plus,
   Search,
+  Truck,
+  UserCheck,
   UtensilsCrossed,
   X,
 } from 'lucide-react';
@@ -25,6 +27,7 @@ import type {
   RestaurantConfig,
 } from '@/lib/types';
 import {
+  DELIVERY_STATUS_LABELS,
   formatMoney,
   formatMoneyOrPending,
   formatOrderDestination,
@@ -69,18 +72,23 @@ export function WaiterView({
   liveRefreshKey,
   onRefresh,
 }: WaiterViewProps) {
-  const { authFetch } = useAuth();
+  const { user, authFetch } = useAuth();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
   const [refusingOrder, setRefusingOrder] = useState<Order | null>(null);
   const [refusalReason, setRefusalReason] = useState('');
 
-  // Onglet principal : commandes en salle ou réservations partagées avec le gérant
+  // Onglet principal : commandes en salle ou réservations transférées par le gérant
   const [viewTab, setViewTab] = useState<'commandes' | 'reservations'>('commandes');
   const [fulfillmentFilter, setFulfillmentFilter] = useState<'all' | FulfillmentType>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [reservations, setReservations] = useState<ReservationRequest[]>([]);
+  const [drivers, setDrivers] = useState<
+    { id: string; fullName: string; username: string; phone?: string | null }[]
+  >([]);
+  const [newTransferredAlert, setNewTransferredAlert] = useState<ReservationRequest | null>(null);
+  const seenResvIdsRef = useRef<Set<string> | null>(null);
 
   // Prise de commande manuelle serveur (client sans smartphone)
   const [newOrderOpen, setNewOrderOpen] = useState(false);
@@ -99,17 +107,21 @@ export function WaiterView({
   const accent = restaurant.accentColor || '#F59B0A';
   const rateFc = restaurant.usdRateFc || 0;
 
-  const loadReservations = useCallback(async () => {
-    try {
-      const res = await authFetch('/api/staff/reservations', { cache: 'no-store' });
-      if (res.ok) {
-        const json = await res.json();
-        setReservations(json.reservations || []);
+  const applyWaiterReservations = useCallback((nextList: ReservationRequest[]) => {
+    const known = seenResvIdsRef.current;
+    if (known === null) {
+      seenResvIdsRef.current = new Set(nextList.map((r) => r.id));
+    } else {
+      const fresh = nextList.find((r) => !known.has(r.id));
+      for (const r of nextList) {
+        known.add(r.id);
       }
-    } catch {
-      // Hors ligne
+      if (fresh) {
+        setNewTransferredAlert(fresh);
+      }
     }
-  }, [authFetch]);
+    setReservations(nextList);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -117,7 +129,15 @@ export function WaiterView({
       authFetch('/api/staff/reservations', { cache: 'no-store' })
         .then((res) => (res.ok ? res.json() : null))
         .then((json) => {
-          if (active && json) setReservations(json.reservations || []);
+          if (active && json) applyWaiterReservations(json.reservations || []);
+        })
+        .catch(() => {});
+      authFetch('/api/staff/orders', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (active && json && Array.isArray(json.drivers)) {
+            setDrivers(json.drivers);
+          }
         })
         .catch(() => {});
     };
@@ -132,7 +152,7 @@ export function WaiterView({
       active = false;
       clearInterval(poll);
     };
-  }, [authFetch, liveRefreshKey]);
+  }, [authFetch, liveRefreshKey, applyWaiterReservations]);
 
   const matchesFilter = useCallback(
     (o: Order) => {
@@ -244,23 +264,71 @@ export function WaiterView({
     }
   };
 
-  const updateReservation = async (id: string, status: 'confirmee' | 'annulee') => {
-    setBusyId(id);
+  const handleAssignDriver = async (orderId: string, driverId: string) => {
+    if (!driverId) return;
+    setBusyId(orderId);
     setPageError(null);
     try {
-      const res = await authFetch('/api/staff/reservations', {
-        method: 'PATCH',
-        body: JSON.stringify({ id, status }),
+      const res = await authFetch(`/api/staff/orders/${encodeURIComponent(orderId)}/delivery`, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'assign', driverId }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Action impossible sur la réservation.');
-      await loadReservations();
+      if (!res.ok) throw new Error(json.error || 'Assignation impossible.');
+      await onRefresh();
     } catch (err) {
       setPageError(err instanceof Error ? err.message : 'Erreur réseau.');
     } finally {
       setBusyId(null);
     }
   };
+
+  const teamActivityLog = useMemo(() => {
+    const entries: { id: string; time: string; label: string; tone: 'gold' | 'green' | 'sky' | 'red' }[] = [];
+    for (const o of orders) {
+      if (o.validatedAt && o.validatedByName) {
+        entries.push({
+          id: `${o.id}-val`,
+          time: o.validatedAt,
+          label: `${o.validatedByName === user?.fullName ? 'Vous' : o.validatedByName} a validé ${o.orderCode} → Cuisine`,
+          tone: 'gold',
+        });
+      }
+      if (o.readyAt && o.readyByName) {
+        entries.push({
+          id: `${o.id}-rdy`,
+          time: o.readyAt,
+          label: `${o.readyByName} (Cuisine) a marqué ${o.orderCode} prête`,
+          tone: 'green',
+        });
+      }
+      if (o.servedAt && o.servedByName) {
+        entries.push({
+          id: `${o.id}-srv`,
+          time: o.servedAt,
+          label: `${o.servedByName === user?.fullName ? 'Vous' : o.servedByName} a servi ${o.orderCode}`,
+          tone: 'green',
+        });
+      }
+      if (o.driverAssignedAt && o.driverName) {
+        entries.push({
+          id: `${o.id}-drv`,
+          time: o.driverAssignedAt,
+          label: `Livreur ${o.driverName} pris en charge pour ${o.orderCode}`,
+          tone: 'sky',
+        });
+      }
+      if (o.refusedAt && o.refusedByName) {
+        entries.push({
+          id: `${o.id}-ref`,
+          time: o.refusedAt,
+          label: `${o.refusedByName === user?.fullName ? 'Vous' : o.refusedByName} a refusé ${o.orderCode}`,
+          tone: 'red',
+        });
+      }
+    }
+    return entries.sort((a, b) => (a.time < b.time ? 1 : -1)).slice(0, 8);
+  }, [orders, user?.fullName]);
 
   const draftLines = useMemo(() => {
     return Object.entries(draftItems)
@@ -336,11 +404,18 @@ export function WaiterView({
   };
 
   const renderClientDetails = (order: Order) => {
-    if (order.fulfillment === 'sur_place' || (!order.customerPhone && !order.deliveryAddress)) {
+    const showDriverBlock = order.fulfillment === 'livraison' && order.status !== 'en_attente_serveur';
+    if (
+      order.fulfillment === 'sur_place' &&
+      !showDriverBlock
+    ) {
+      return null;
+    }
+    if (!order.customerPhone && !order.deliveryAddress && !showDriverBlock) {
       return null;
     }
     return (
-      <div className="bg-[#121110] border border-[#F7B733]/10 rounded-xl p-2.5 space-y-1 text-xs text-[#C9C2B6]">
+      <div className="bg-[#121110] border border-[#F7B733]/10 rounded-xl p-2.5 space-y-1.5 text-xs text-[#C9C2B6]">
         {order.customerPhone && (
           <a
             href={`tel:${order.customerPhone}`}
@@ -354,6 +429,45 @@ export function WaiterView({
           <div className="flex items-start gap-1.5">
             <MapPin className="w-3.5 h-3.5 text-[#A89F92] shrink-0 mt-0.5" />
             <span className="break-words">{order.deliveryAddress}</span>
+          </div>
+        )}
+        {showDriverBlock && (
+          <div className="pt-1.5 border-t border-[#F7B733]/10 space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="inline-flex items-center gap-1 text-sky-300 font-medium">
+                <Truck className="w-3.5 h-3.5 shrink-0" />
+                {order.driverName ? `Livreur : ${order.driverName}` : 'Aucun livreur assigné'}
+              </span>
+              {order.deliveryStatus && (
+                <span className="text-[10px] text-[#A89F92]">
+                  {DELIVERY_STATUS_LABELS[order.deliveryStatus]}
+                </span>
+              )}
+            </div>
+            {order.driverPhone && (
+              <a
+                href={`tel:${order.driverPhone}`}
+                className="inline-flex items-center gap-1 text-[11px] font-mono-tabular text-emerald-300 hover:underline"
+              >
+                <Phone className="w-3 h-3" />
+                {order.driverPhone}
+              </a>
+            )}
+            {drivers.length > 0 && order.deliveryStatus !== 'livree' && (
+              <select
+                value={order.driverId || ''}
+                disabled={busyId === order.id}
+                onChange={(e) => handleAssignDriver(order.id, e.target.value)}
+                className="w-full min-h-[34px] px-2.5 rounded-lg border border-[#F7B733]/20 bg-[#1A1917] text-[11px] text-[#EFEAE2]"
+              >
+                <option value="">Assigner un livreur…</option>
+                {drivers.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.fullName} {d.phone ? `(${d.phone})` : ''}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         )}
       </div>
@@ -416,18 +530,56 @@ export function WaiterView({
 
         <button
           type="button"
-          onClick={() => setViewTab('reservations')}
+          onClick={() => {
+            setViewTab('reservations');
+            setNewTransferredAlert(null);
+          }}
           className="text-left bg-[#1A1917] border border-[#F7B733]/14 hover:border-[#F7B733]/40 rounded-2xl p-4 space-y-1 cursor-pointer transition-colors"
         >
-          <div className="text-xs text-[#A89F92]">Réservations</div>
+          <div className="text-xs text-[#A89F92]">Réservations assignées</div>
           <div className="font-mono-tabular font-bold text-2xl text-[#F7B733]">
             {counts.confirmedRes}
           </div>
           <div className="text-xs text-[#A89F92]">
-            confirmée(s) · {counts.pendingRes} en attente
+            validée(s) et transférée(s) par le gérant
           </div>
         </button>
       </div>
+
+      {newTransferredAlert && (
+        <div className="bg-[#182920] border border-[#2F7D57] text-[#E6F9EE] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-sm">
+            <div className="font-semibold text-[#86EFAC]">
+              Nouvelle réservation transférée · {newTransferredAlert.reservationCode}
+            </div>
+            <div className="text-xs opacity-90 mt-0.5">
+              {newTransferredAlert.customerName} ({newTransferredAlert.customerPhone}) —{' '}
+              {newTransferredAlert.partySize} pers. le {newTransferredAlert.date} à{' '}
+              {newTransferredAlert.time} ({newTransferredAlert.zone})
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setViewTab('reservations');
+                setNewTransferredAlert(null);
+              }}
+              className="min-h-[36px] px-3.5 rounded-lg text-xs font-semibold text-[#121110] cursor-pointer"
+              style={{ backgroundColor: accent }}
+            >
+              Voir
+            </button>
+            <button
+              type="button"
+              onClick={() => setNewTransferredAlert(null)}
+              className="min-h-[36px] px-3 rounded-lg text-xs border border-white/20 cursor-pointer"
+            >
+              Fermer
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Onglets Commandes / Réservations + filtres */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -445,7 +597,10 @@ export function WaiterView({
           </button>
           <button
             type="button"
-            onClick={() => setViewTab('reservations')}
+            onClick={() => {
+              setViewTab('reservations');
+              setNewTransferredAlert(null);
+            }}
             className={`min-h-[40px] px-4 rounded-lg text-sm font-medium cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
               viewTab === 'reservations'
                 ? 'bg-[#2A2723] text-[#F7B733] shadow-sm'
@@ -453,7 +608,7 @@ export function WaiterView({
             }`}
           >
             <CalendarClock className="w-4 h-4" />
-            Réservations{counts.pendingRes > 0 ? ` (${counts.pendingRes})` : ''}
+            Réservations{counts.confirmedRes > 0 ? ` (${counts.confirmedRes})` : ''}
           </button>
         </div>
 
@@ -630,11 +785,30 @@ export function WaiterView({
                       ))}
                     </ul>
 
-                    {order.readyByName && (
-                      <div className="text-[11px] text-[#8E877B]">
-                        Préparée par {order.readyByName}
-                      </div>
-                    )}
+                    <div className="space-y-1 text-[11px] border-t border-[#F7B733]/10 pt-2">
+                      {order.validatedByName && (
+                        <div className="flex items-center gap-1.5 text-[#C9C2B6]">
+                          <UserCheck className="w-3.5 h-3.5 text-[#F7B733] shrink-0" />
+                          <span>
+                            Validée par{' '}
+                            <strong className="text-[#F8F1E4]">
+                              {order.validatedByName === user?.fullName ? 'vous' : order.validatedByName}
+                            </strong>{' '}
+                            ({formatTimeShort(order.validatedAt)})
+                          </span>
+                        </div>
+                      )}
+                      {order.readyByName && (
+                        <div className="text-[#86EFAC]">
+                          Prête · {order.readyByName} ({formatTimeShort(order.readyAt)})
+                        </div>
+                      )}
+                      {order.validatedByName && order.validatedByName !== user?.fullName && (
+                        <div className="rounded-lg bg-amber-500/10 border border-amber-500/25 px-2 py-1 text-amber-200 font-medium">
+                          Prise en charge par votre collègue {order.validatedByName} — coordonnez-vous avant de servir.
+                        </div>
+                      )}
+                    </div>
 
                     <button
                       type="button"
@@ -687,8 +861,15 @@ export function WaiterView({
                     </div>
 
                     {order.validatedByName && (
-                      <div className="text-[11px] text-[#8E877B] border-t border-[#F7B733]/8 pt-1.5">
-                        Validée par {order.validatedByName}
+                      <div className="flex items-center gap-1.5 text-[11px] text-[#C9C2B6] border-t border-[#F7B733]/10 pt-2">
+                        <UserCheck className="w-3.5 h-3.5 text-[#F7B733] shrink-0" />
+                        <span>
+                          Validée par{' '}
+                          <strong className="text-[#F8F1E4]">
+                            {order.validatedByName === user?.fullName ? 'vous' : order.validatedByName}
+                          </strong>{' '}
+                          à {formatTimeShort(order.validatedAt)}
+                        </span>
                       </div>
                     )}
                   </article>
@@ -723,6 +904,12 @@ export function WaiterView({
                       </div>
                       <div className="text-[11px] text-[#8E877B]">
                         {STATUS_LABELS[order.status]} · {formatTimeShort(order.servedAt)}
+                        {order.servedByName && (
+                          <span className="text-[#86EFAC]">
+                            {' '}
+                            · par {order.servedByName === user?.fullName ? 'vous' : order.servedByName}
+                          </span>
+                        )}
                       </div>
                     </div>
                     <div className="text-right shrink-0 font-mono-tabular font-semibold text-[#EFEAE2]">
@@ -733,22 +920,63 @@ export function WaiterView({
               </div>
             </section>
           )}
+
+          {/* Journal en direct des interactions entre collègues (éviter les doublons de service) */}
+          {teamActivityLog.length > 0 && (
+            <section className="bg-[#1A1917] border border-[#F7B733]/14 rounded-2xl p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display font-semibold text-base text-[#F7B733]">
+                  Interactions récentes de l’équipe
+                </h2>
+                <span className="text-xs text-[#A89F92]">
+                  Visibilité partagée pour éviter de servir deux fois un client
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {teamActivityLog.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="flex items-center justify-between gap-3 rounded-xl bg-[#121110] border border-[#F7B733]/10 px-3 py-2 text-xs"
+                  >
+                    <span
+                      className={
+                        entry.tone === 'green'
+                          ? 'text-[#86EFAC]'
+                          : entry.tone === 'sky'
+                            ? 'text-sky-300'
+                            : entry.tone === 'red'
+                              ? 'text-[#FCA5A5]'
+                              : 'text-[#F8F1E4]'
+                      }
+                    >
+                      {entry.label}
+                    </span>
+                    <span className="font-mono-tabular text-[11px] text-[#8E877B] shrink-0">
+                      {formatTimeShort(entry.time)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       ) : (
-        /* Onglet Réservations (relié au site public et au gérant) */
+        /* Onglet Réservations validées par le gérant et transférées au serveur */
         <div className="bg-[#1A1917] border border-[#F7B733]/14 rounded-2xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display font-semibold text-lg text-[#F7B733]">
-                Réservations ({reservations.length})
+                Réservations transférées ({reservations.length})
               </h2>
               <p className="text-xs text-[#A89F92] mt-0.5">
-                Synchronisées en direct avec le site public et l’espace gérant.
+                Uniquement les réservations validées par le gérant et assignées à votre service (ou à l’équipe de salle).
               </p>
             </div>
           </div>
           {sortedReservations.length === 0 ? (
-            <p className="text-sm text-[#A89F92]">Aucune réservation enregistrée pour le moment.</p>
+            <p className="text-sm text-[#A89F92]">
+              Aucune réservation validée ne vous a encore été transférée.
+            </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
@@ -758,16 +986,13 @@ export function WaiterView({
                     <th className="py-2.5 pr-4 font-medium">Client</th>
                     <th className="py-2.5 pr-4 font-medium">Date & heure</th>
                     <th className="py-2.5 pr-4 font-medium">Pers. / Espace</th>
-                    <th className="py-2.5 pr-4 font-medium">Statut</th>
-                    <th className="py-2.5 text-right font-medium">Action</th>
+                    <th className="py-2.5 pr-4 font-medium">Affectation</th>
+                    <th className="py-2.5 text-right font-medium">Statut</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F7B733]/10">
                   {sortedReservations.map((r) => (
-                    <tr
-                      key={r.id}
-                      className={r.status === 'en_attente' ? 'bg-[#2A241A]/35' : undefined}
-                    >
+                    <tr key={r.id}>
                       <td className="py-3 pr-4 pl-2 font-mono-tabular text-xs font-semibold text-[#F7B733]">
                         {r.reservationCode}
                       </td>
@@ -782,6 +1007,11 @@ export function WaiterView({
                         {r.notes && (
                           <div className="text-xs text-[#C9C2B6] mt-0.5">« {r.notes} »</div>
                         )}
+                        {r.responseNote && (
+                          <div className="text-xs text-[#86EFAC] mt-0.5">
+                            Note gérant : {r.responseNote}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 pr-4 font-mono-tabular text-xs">
                         {r.date} à {r.time}
@@ -790,46 +1020,19 @@ export function WaiterView({
                         {r.partySize} pers. · {r.zone}
                       </td>
                       <td className="py-3 pr-4 text-xs">
-                        <span
-                          className={`inline-block px-2.5 py-1 rounded-full border ${
-                            r.status === 'confirmee'
-                              ? 'bg-[#182920] border-[#2F7D57] text-[#86EFAC]'
-                              : r.status === 'annulee'
-                              ? 'bg-[#331819] border-[#991B1B] text-[#FCA5A5]'
-                              : 'bg-[#2A241A] border-[#F59B0A]/50 text-[#F7B733]'
-                          }`}
-                        >
-                          {r.status === 'confirmee'
-                            ? 'Confirmée'
-                            : r.status === 'annulee'
-                            ? 'Refusée'
-                            : 'En attente'}
-                        </span>
-                      </td>
-                      <td className="py-3 text-right whitespace-nowrap">
-                        <div className="inline-flex gap-2">
-                          {r.status !== 'confirmee' && (
-                            <button
-                              type="button"
-                              disabled={busyId === r.id}
-                              onClick={() => updateReservation(r.id, 'confirmee')}
-                              className="min-h-[34px] px-3 rounded-lg text-xs font-semibold text-[#121110] cursor-pointer disabled:opacity-50"
-                              style={{ backgroundColor: accent }}
-                            >
-                              Confirmer
-                            </button>
-                          )}
-                          {r.status !== 'annulee' && (
-                            <button
-                              type="button"
-                              disabled={busyId === r.id}
-                              onClick={() => updateReservation(r.id, 'annulee')}
-                              className="min-h-[34px] px-3 rounded-lg text-xs border border-[#991B1B]/70 text-[#FCA5A5] cursor-pointer disabled:opacity-50"
-                            >
-                              Refuser
-                            </button>
-                          )}
+                        <div className="text-[#EFEAE2]">
+                          {r.assignedWaiterName || 'Tous les serveurs'}
                         </div>
+                        {r.validatedByName && (
+                          <div className="text-[11px] text-[#A89F92]">
+                            Par {r.validatedByName}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3 text-right whitespace-nowrap text-xs">
+                        <span className="inline-block px-2.5 py-1 rounded-full border bg-[#182920] border-[#2F7D57] text-[#86EFAC]">
+                          Confirmée
+                        </span>
                       </td>
                     </tr>
                   ))}

@@ -4,7 +4,7 @@ import type { StaffRole } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
-const VALID_ROLES: StaffRole[] = ['serveur', 'cuisine', 'caisse', 'gerant'];
+const VALID_ROLES: StaffRole[] = ['serveur', 'cuisine', 'caisse', 'livreur', 'gerant'];
 
 export default async function StaffPage({
   searchParams,

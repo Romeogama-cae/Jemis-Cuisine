@@ -89,9 +89,9 @@ export async function GET(req: NextRequest) {
           }
           return;
         }
-        // Personnel authentifié : la cuisine ne reçoit pas les notifications en_attente_serveur
+        // Personnel authentifié : cuisine et livreur ne reçoivent pas les notifications en_attente_serveur
         if (
-          staffRole === 'cuisine' &&
+          (staffRole === 'cuisine' || staffRole === 'livreur') &&
           (evt.type === 'order_created' || evt.type === 'order_updated') &&
           evt.status === 'en_attente_serveur'
         ) {

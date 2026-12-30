@@ -28,11 +28,12 @@ const staffOrderSchema = z.object({
 });
 
 export async function GET(req: NextRequest) {
-  const auth = requireRoles(req, ['serveur', 'cuisine', 'caisse', 'gerant']);
+  const auth = requireRoles(req, ['serveur', 'cuisine', 'caisse', 'livreur', 'gerant']);
   if ('error' in auth) return auth.error;
 
   const role = auth.user.role;
-  const all = getStore().orders;
+  const store = getStore();
+  const all = store.orders;
 
   // Isolation stricte par rôle : la cuisine ne reçoit JAMAIS les commandes non validées par un serveur
   let visible = all;
@@ -46,11 +47,38 @@ export async function GET(req: NextRequest) {
       });
   } else if (role === 'caisse') {
     visible = all.filter((o) => o.status !== 'en_attente_serveur');
+  } else if (role === 'livreur') {
+    visible = all.filter(
+      (o) =>
+        o.fulfillment === 'livraison' &&
+        (o.status === 'validee_cuisine' ||
+          o.status === 'prete' ||
+          o.status === 'servie' ||
+          o.status === 'payee')
+    );
   }
+
+  const drivers =
+    role === 'gerant' || role === 'serveur'
+      ? (store.staffUsers || [])
+          .filter(
+            (u) =>
+              u.role === 'livreur' &&
+              u.isActive &&
+              (u.approvalStatus ?? 'approved') === 'approved'
+          )
+          .map((u) => ({
+            id: u.id,
+            fullName: u.fullName,
+            username: u.username,
+            phone: u.phone ?? null,
+          }))
+      : undefined;
 
   return NextResponse.json(
     {
       orders: visible.map(sanitizeOrder),
+      ...(drivers ? { drivers } : {}),
     },
     {
       headers: {

@@ -2,27 +2,31 @@
 
 import React from 'react';
 import { Printer, X } from 'lucide-react';
-import type { Order, RestaurantConfig } from '@/lib/types';
+import type { Order, RestaurantConfig, SiteLanguage } from '@/lib/types';
 import { formatDateTimeFr, formatMoney, formatOrderDestination, MOBILE_MONEY_LABELS } from '@/lib/types';
 
 interface ReceiptModalProps {
   order: Order;
   restaurant: RestaurantConfig;
   onClose: () => void;
+  title?: string;
+  lang?: SiteLanguage;
 }
 
-export function ReceiptModal({ order, restaurant, onClose }: ReceiptModalProps) {
+export function ReceiptModal({ order, restaurant, onClose, title, lang = 'fr' }: ReceiptModalProps) {
+  const isEn = lang === 'en';
+  const heading = title || (isEn ? 'Invoice / Receipt' : 'Aperçu du reçu');
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[120] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl max-w-sm w-full border border-[#E6E2DC] shadow-xl overflow-hidden flex flex-col max-h-[92vh]">
         <div className="no-print flex items-center justify-between px-5 py-3.5 border-b border-[#E6E2DC]">
           <h3 className="font-display font-semibold text-base text-[#171614]">
-            Aperçu du reçu
+            {heading}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer"
+            aria-label={isEn ? 'Close' : 'Fermer'}
             className="min-h-[40px] min-w-[40px] rounded-lg flex items-center justify-center text-[#645F57] hover:bg-[#F3F1ED] cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -75,9 +79,24 @@ export function ReceiptModal({ order, restaurant, onClose }: ReceiptModalProps) 
                   <span>{order.customerPhone}</span>
                 </div>
               )}
+              {order.validatedByName && (
+                <div className="flex justify-between gap-3">
+                  <span>{isEn ? 'Waiter' : 'Serveur'}</span>
+                  <span className="text-right">{order.validatedByName}</span>
+                </div>
+              )}
+              {order.driverName && (
+                <div className="flex justify-between gap-3">
+                  <span>{isEn ? 'Driver' : 'Livreur'}</span>
+                  <span className="text-right">
+                    {order.driverName}
+                    {order.driverPhone ? ` (${order.driverPhone})` : ''}
+                  </span>
+                </div>
+              )}
               {order.notes && (
                 <div className="flex justify-between gap-3">
-                  <span>Note</span>
+                  <span>{isEn ? 'Note' : 'Note'}</span>
                   <span className="text-right break-words">{order.notes}</span>
                 </div>
               )}
@@ -101,7 +120,15 @@ export function ReceiptModal({ order, restaurant, onClose }: ReceiptModalProps) 
 
             <div className="space-y-1 border-b border-dashed border-[#C7C1B8] pb-3 mb-3">
               <div className="flex justify-between text-sm font-bold">
-                <span>Total payé</span>
+                <span>
+                  {order.status === 'payee'
+                    ? isEn
+                      ? 'Total paid'
+                      : 'Total payé'
+                    : isEn
+                      ? 'Total due'
+                      : 'Total commande'}
+                </span>
                 <span>{formatMoney(order.totalMinor, order.currency)}</span>
               </div>
               {order.currency === 'USD' && restaurant.usdRateFc > 0 && (
@@ -168,7 +195,7 @@ export function ReceiptModal({ order, restaurant, onClose }: ReceiptModalProps) 
             onClick={onClose}
             className="flex-1 min-h-[44px] px-4 rounded-full border border-[#C7C1B8] text-sm font-medium text-[#171614] hover:bg-[#F3F1ED] cursor-pointer"
           >
-            Fermer
+            {isEn ? 'Close' : 'Fermer'}
           </button>
           <button
             type="button"
@@ -177,7 +204,7 @@ export function ReceiptModal({ order, restaurant, onClose }: ReceiptModalProps) 
             style={{ backgroundColor: restaurant.accentColor || '#F59B0A' }}
           >
             <Printer className="w-4 h-4" />
-            Imprimer
+            {isEn ? 'Print' : 'Imprimer'}
           </button>
         </div>
       </div>

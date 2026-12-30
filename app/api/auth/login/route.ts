@@ -7,7 +7,7 @@ import { ROLE_LABELS } from '@/lib/types';
 const loginSchema = z.object({
   username: z.string().trim().min(1).max(120),
   password: z.string().min(1).max(128),
-  expectedRole: z.enum(['serveur', 'cuisine', 'caisse', 'gerant']).optional(),
+  expectedRole: z.enum(['serveur', 'cuisine', 'caisse', 'livreur', 'gerant']).optional(),
 });
 
 export async function POST(req: NextRequest) {

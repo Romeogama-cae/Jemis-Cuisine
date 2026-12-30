@@ -198,6 +198,22 @@ export interface Translations {
     msgServedDineIn: string;
     msgPaid: string;
     msgOther: string;
+    continueToTable: string;
+    chooseTableTitle: string;
+    chooseTableSubtitle: string;
+    selectedTableLabel: string;
+    backToCart: string;
+    confirmAndSendOrder: string;
+    tableRequiredError: string;
+    driverContactTitle: string;
+    driverWaiting: string;
+    driverEnRoute: string;
+    driverDelivered: string;
+    driverCall: string;
+    driverWhatsapp: string;
+    driverPhonePending: string;
+    driverKeepPhoneNote: string;
+    viewInvoice: string;
   };
   reservation: {
     eyebrow: string;
@@ -242,6 +258,20 @@ export interface Translations {
     close: string;
     cancel: string;
     errNamePhone: string;
+    paymentChoiceLabel: string;
+    payExpress: string;
+    payExpressDesc: string;
+    payOnline: string;
+    payOnlineDesc: string;
+    payMobileMoney: string;
+    payMobileMoneyDesc: string;
+    voucherNoticeExpress: string;
+    voucherNoticeConfirmed: string;
+    viewVoucherQr: string;
+    voucherPaymentTitle: string;
+    voucherConfirmTitle: string;
+    voucherCodeLabel: string;
+    voucherPrint: string;
   };
   history: {
     eyebrow: string;
@@ -343,6 +373,12 @@ export interface Translations {
     refusedLabel: string;
     cancelledLabel: string;
     managerNote: string;
+    assignedWaiter: string;
+    allWaitersLabel: string;
+    validatedBy: string;
+    confirmedBannerTitle: string;
+    refusedBannerTitle: string;
+    viewBookings: string;
     editProfileTitle: string;
     fullName: string;
     phone: string;
@@ -364,6 +400,14 @@ export interface Translations {
     refresh: string;
     orderCount: string;
     reservationCount: string;
+    viewInvoice: string;
+    viewVoucherQr: string;
+    driverContactTitle: string;
+    driverWaiting: string;
+    driverEnRoute: string;
+    driverDelivered: string;
+    callDriver: string;
+    whatsappDriver: string;
   };
 }
 
@@ -565,6 +609,22 @@ const FR: Translations = {
     msgServedDineIn: 'Bon appétit ! Règlement à la caisse ou auprès du serveur.',
     msgPaid: 'Payée · Reçu',
     msgOther: 'Merci de votre compréhension.',
+    continueToTable: 'Continuer — Choisir ma table',
+    chooseTableTitle: 'Quelle est votre table ?',
+    chooseTableSubtitle: 'Sélectionnez le nom ou le numéro de votre table puis validez votre commande.',
+    selectedTableLabel: 'Table sélectionnée',
+    backToCart: 'Retour au panier',
+    confirmAndSendOrder: 'Valider la table et commander',
+    tableRequiredError: 'Veuillez sélectionner votre table pour valider la commande sur place.',
+    driverContactTitle: 'Contact avec votre livreur',
+    driverWaiting: 'En attente de prise en charge par un livreur.',
+    driverEnRoute: 'Votre livreur est en route avec votre commande.',
+    driverDelivered: 'Commande livrée. Bon appétit !',
+    driverCall: 'Appeler',
+    driverWhatsapp: 'WhatsApp',
+    driverPhonePending: 'Le numéro du livreur s’affichera dès la prise en charge.',
+    driverKeepPhoneNote: 'Gardez votre téléphone joignable pour faciliter la livraison.',
+    viewInvoice: 'Voir la facture',
   },
   reservation: {
     eyebrow: 'Table & Lounge',
@@ -609,6 +669,20 @@ const FR: Translations = {
     close: 'Fermer',
     cancel: 'Annuler',
     errNamePhone: 'Veuillez indiquer votre nom complet et votre numéro de téléphone.',
+    paymentChoiceLabel: 'Mode de paiement souhaité',
+    payExpress: 'Paiement express (sur place)',
+    payExpressDesc: 'Un bon de paiement avec QR code et identifiant unique sera généré après confirmation.',
+    payOnline: 'Paiement en ligne',
+    payOnlineDesc: 'Un bon de confirmation de réservation avec QR code sera généré après validation.',
+    payMobileMoney: 'Mobile Money',
+    payMobileMoneyDesc: 'M-Pesa, Airtel, Orange ou Afrimoney — bon de confirmation avec QR code après validation.',
+    voucherNoticeExpress: 'Bon de paiement avec QR code généré dès la confirmation du gérant.',
+    voucherNoticeConfirmed: 'Bon de confirmation avec QR code généré dès la validation du gérant.',
+    viewVoucherQr: 'Voir le bon (QR)',
+    voucherPaymentTitle: 'Bon de paiement',
+    voucherConfirmTitle: 'Bon de confirmation de réservation',
+    voucherCodeLabel: 'Identifiant unique',
+    voucherPrint: 'Imprimer le bon',
   },
   history: {
     eyebrow: 'Présentation & Identité',
@@ -727,6 +801,12 @@ const FR: Translations = {
     refusedLabel: 'Motif du refus',
     cancelledLabel: 'Motif d’annulation',
     managerNote: 'Note du restaurant',
+    assignedWaiter: 'Serveur assigné',
+    allWaitersLabel: 'Équipe de salle',
+    validatedBy: 'Validée par',
+    confirmedBannerTitle: 'Réservation confirmée',
+    refusedBannerTitle: 'Réservation refusée',
+    viewBookings: 'Voir mes réservations',
     editProfileTitle: 'Informations personnelles',
     fullName: 'Nom complet',
     phone: 'Téléphone',
@@ -748,6 +828,14 @@ const FR: Translations = {
     refresh: 'Actualiser',
     orderCount: 'commande(s)',
     reservationCount: 'réservation(s)',
+    viewInvoice: 'Voir la facture',
+    viewVoucherQr: 'Voir le bon (QR)',
+    driverContactTitle: 'Contact livreur',
+    driverWaiting: 'En attente d’un livreur',
+    driverEnRoute: 'En cours de livraison',
+    driverDelivered: 'Livrée',
+    callDriver: 'Appeler',
+    whatsappDriver: 'WhatsApp',
   },
 };
 
@@ -949,6 +1037,22 @@ const EN: Translations = {
     msgServedDineIn: 'Enjoy your meal! Pay at the counter or with your waiter.',
     msgPaid: 'Paid · Receipt',
     msgOther: 'Thank you for your understanding.',
+    continueToTable: 'Continue — Choose my table',
+    chooseTableTitle: 'Which table are you at?',
+    chooseTableSubtitle: 'Select your table name or number below, then confirm your order.',
+    selectedTableLabel: 'Selected table',
+    backToCart: 'Back to cart',
+    confirmAndSendOrder: 'Confirm table & place order',
+    tableRequiredError: 'Please select your table to confirm your dine-in order.',
+    driverContactTitle: 'Delivery driver contact',
+    driverWaiting: 'Waiting for a driver to pick up your order.',
+    driverEnRoute: 'Your driver is on the way with your order.',
+    driverDelivered: 'Order delivered. Enjoy your meal!',
+    driverCall: 'Call',
+    driverWhatsapp: 'WhatsApp',
+    driverPhonePending: 'Driver phone number will appear once assigned.',
+    driverKeepPhoneNote: 'Please keep your phone reachable to coordinate delivery.',
+    viewInvoice: 'View invoice',
   },
   reservation: {
     eyebrow: 'Table & Lounge',
@@ -993,6 +1097,20 @@ const EN: Translations = {
     close: 'Close',
     cancel: 'Cancel',
     errNamePhone: 'Please provide your full name and phone number.',
+    paymentChoiceLabel: 'Preferred payment option',
+    payExpress: 'Express payment (on-site)',
+    payExpressDesc: 'A payment voucher with QR code and unique ID will be generated once confirmed.',
+    payOnline: 'Online payment',
+    payOnlineDesc: 'A reservation confirmation voucher with QR code will be generated once approved.',
+    payMobileMoney: 'Mobile Money',
+    payMobileMoneyDesc: 'M-Pesa, Airtel, Orange or Afrimoney — confirmation voucher with QR code once approved.',
+    voucherNoticeExpress: 'Payment voucher with QR code issued upon manager approval.',
+    voucherNoticeConfirmed: 'Confirmation voucher with QR code issued upon manager approval.',
+    viewVoucherQr: 'View voucher (QR)',
+    voucherPaymentTitle: 'Payment voucher',
+    voucherConfirmTitle: 'Reservation confirmation voucher',
+    voucherCodeLabel: 'Unique ID',
+    voucherPrint: 'Print voucher',
   },
   history: {
     eyebrow: 'Story & Identity',
@@ -1111,6 +1229,12 @@ const EN: Translations = {
     refusedLabel: 'Refusal reason',
     cancelledLabel: 'Cancellation reason',
     managerNote: 'Restaurant note',
+    assignedWaiter: 'Assigned waiter',
+    allWaitersLabel: 'Floor team',
+    validatedBy: 'Confirmed by',
+    confirmedBannerTitle: 'Booking confirmed',
+    refusedBannerTitle: 'Booking declined',
+    viewBookings: 'View my bookings',
     editProfileTitle: 'Personal details',
     fullName: 'Full name',
     phone: 'Phone number',
@@ -1132,6 +1256,14 @@ const EN: Translations = {
     refresh: 'Refresh',
     orderCount: 'order(s)',
     reservationCount: 'booking(s)',
+    viewInvoice: 'View invoice',
+    viewVoucherQr: 'View voucher (QR)',
+    driverContactTitle: 'Driver contact',
+    driverWaiting: 'Waiting for a driver',
+    driverEnRoute: 'Out for delivery',
+    driverDelivered: 'Delivered',
+    callDriver: 'Call',
+    whatsappDriver: 'WhatsApp',
   },
 };
 

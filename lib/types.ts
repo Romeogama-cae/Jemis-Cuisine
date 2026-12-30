@@ -1,9 +1,12 @@
-export type StaffRole = 'serveur' | 'cuisine' | 'caisse' | 'gerant';
+export type StaffRole = 'serveur' | 'cuisine' | 'caisse' | 'livreur' | 'gerant';
 export type CurrencyCode = 'FC' | 'USD';
 export type SiteLanguage = 'fr' | 'en';
 export type FulfillmentType = 'sur_place' | 'a_emporter' | 'livraison';
+export type DeliveryStatus = 'en_attente_livreur' | 'en_cours' | 'livree';
 export type PaymentMethod = 'especes' | 'mobile_money';
 export type MobileMoneyProvider = 'mpesa' | 'airtel_money' | 'orange_money' | 'afrimoney';
+export type ReservationPaymentChoice = 'express' | 'en_ligne' | 'mobile_money';
+export type ReservationVoucherType = 'bon_paiement' | 'bon_confirmation';
 
 export type OrderStatus =
   | 'en_attente_serveur'
@@ -75,6 +78,7 @@ export interface PublicStaffUser {
   id: string;
   username: string;
   email?: string | null;
+  phone?: string | null;
   fullName: string;
   role: StaffRole;
   approvalStatus?: StaffApprovalStatus;
@@ -159,6 +163,12 @@ export interface Order {
   servedById: string | null;
   servedByName: string | null;
   servedAt: string | null;
+  driverId?: string | null;
+  driverName?: string | null;
+  driverPhone?: string | null;
+  deliveryStatus?: DeliveryStatus | null;
+  driverAssignedAt?: string | null;
+  deliveredAt?: string | null;
   paidAt: string | null;
   receiptNumber: string | null;
   payment: PaymentRecord | null;
@@ -223,8 +233,16 @@ export interface ReservationRequest {
   partySize: number;
   zone: string;
   notes: string;
+  paymentChoice?: ReservationPaymentChoice;
+  voucherCode?: string | null;
+  voucherType?: ReservationVoucherType | null;
+  voucherGeneratedAt?: string | null;
   status: ReservationStatus;
   responseNote?: string | null;
+  assignedWaiterId?: string | null;
+  assignedWaiterName?: string | null;
+  validatedByName?: string | null;
+  validatedAt?: string | null;
   createdAt: string;
 }
 
@@ -294,7 +312,20 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
   serveur: 'Serveur',
   cuisine: 'Cuisine',
   caisse: 'Caisse',
+  livreur: 'Livreur',
   gerant: 'Gérant',
+};
+
+export const DELIVERY_STATUS_LABELS: Record<DeliveryStatus, string> = {
+  en_attente_livreur: 'En attente d’un livreur',
+  en_cours: 'En cours de livraison',
+  livree: 'Livrée',
+};
+
+export const RESERVATION_PAYMENT_LABELS: Record<ReservationPaymentChoice, string> = {
+  express: 'Paiement express (sur place)',
+  en_ligne: 'Paiement en ligne',
+  mobile_money: 'Mobile Money',
 };
 
 export const STATUS_LABELS: Record<OrderStatus, string> = {

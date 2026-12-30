@@ -10,6 +10,7 @@ import {
   Lock,
   LogOut,
   RefreshCw,
+  Truck,
 } from 'lucide-react';
 import type {
   BootstrapPayload,
@@ -26,8 +27,9 @@ import { WaiterView } from '@/components/WaiterView';
 import { KitchenView } from '@/components/KitchenView';
 import { CashierView } from '@/components/CashierView';
 import { ManagerView } from '@/components/ManagerView';
+import { DriverView } from '@/components/DriverView';
 
-const ALL_ROLES: StaffRole[] = ['serveur', 'cuisine', 'caisse', 'gerant'];
+const ALL_ROLES: StaffRole[] = ['serveur', 'cuisine', 'caisse', 'livreur', 'gerant'];
 
 const ROLE_META: Record<
   StaffRole,
@@ -47,6 +49,11 @@ const ROLE_META: Record<
     path: '/caisse',
     description: 'Encaissement espèces/Mobile Money, reçus non normalisés et clôture de journée.',
     icon: CreditCard,
+  },
+  livreur: {
+    path: '/livreur',
+    description: 'Prise en charge des commandes en livraison, itinéraire GPS et contact direct avec le client.',
+    icon: Truck,
   },
   gerant: {
     path: '/gerant',
@@ -77,6 +84,7 @@ export function StaffPortal({
   const [setupName, setSetupName] = useState('');
   const [setupRole, setSetupRole] = useState<StaffRole>(lockedRole || initialView || 'gerant');
   const [setupEmail, setSetupEmail] = useState('');
+  const [setupPhone, setSetupPhone] = useState('');
   const [setupPassword, setSetupPassword] = useState('');
   const [setupConfirmPassword, setSetupConfirmPassword] = useState('');
   const [setupError, setSetupError] = useState<string | null>(null);
@@ -281,6 +289,7 @@ export function StaffPortal({
           fullName: setupName.trim(),
           role: setupRole,
           email: setupEmail.trim(),
+          phone: setupPhone.trim() || undefined,
           password: setupPassword,
           confirmPassword: setupConfirmPassword,
         }),
@@ -300,6 +309,7 @@ export function StaffPortal({
         setLoginUsername(json.user.username);
         setSetupName('');
         setSetupEmail('');
+        setSetupPhone('');
         setSetupPassword('');
         setSetupConfirmPassword('');
         await loadBootstrap();
@@ -587,6 +597,20 @@ export function StaffPortal({
                     />
                   </div>
                   <div className="space-y-1">
+                    <label htmlFor="setup-phone" className="text-xs font-semibold text-[#F7B733]">
+                      Téléphone {setupRole === 'livreur' ? '(recommandé pour contacter les clients)' : '(optionnel)'}
+                    </label>
+                    <input
+                      id="setup-phone"
+                      type="tel"
+                      autoComplete="tel"
+                      value={setupPhone}
+                      onChange={(e) => setSetupPhone(e.target.value)}
+                      placeholder="Ex. +243 81 000 0000"
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-[#F7B733]/18 bg-[#121110] text-[#EFEAE2] text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
                     <label htmlFor="setup-password" className="text-xs font-semibold text-[#F7B733]">
                       Mot de passe
                     </label>
@@ -699,6 +723,12 @@ export function StaffPortal({
     serveur: orders.filter((o) => o.status === 'en_attente_serveur' || o.status === 'prete').length,
     cuisine: orders.filter((o) => o.status === 'validee_cuisine').length,
     caisse: orders.filter((o) => ['validee_cuisine', 'prete', 'servie'].includes(o.status)).length,
+    livreur: orders.filter(
+      (o) =>
+        o.fulfillment === 'livraison' &&
+        o.deliveryStatus !== 'livree' &&
+        ['validee_cuisine', 'prete', 'servie'].includes(o.status)
+    ).length,
     gerant: 0,
   };
 
@@ -878,6 +908,18 @@ export function StaffPortal({
             orders={orders}
             closings={closings}
             onRefresh={loadStaffData}
+          />
+        )}
+        {effectiveView === 'livreur' && token && (
+          <DriverView
+            token={token}
+            currentUser={user}
+            restaurant={restaurant}
+            orders={orders}
+            onRefresh={loadStaffData}
+            onNotify={() => {
+              // Géré localement dans DriverView
+            }}
           />
         )}
         {effectiveView === 'gerant' && (

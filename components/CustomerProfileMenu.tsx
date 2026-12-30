@@ -9,17 +9,24 @@ import {
   Check,
   Eye,
   EyeOff,
+  FileText,
   Globe,
   LogOut,
+  MessageCircle,
   Package,
+  Phone,
+  QrCode,
   RefreshCw,
   Settings,
+  Truck,
   User,
   X,
 } from 'lucide-react';
 import { useCustomerAuth } from '@/components/CustomerAuthContext';
 import { useLanguage } from '@/components/LanguageContext';
 import { EDITORIAL_EASE } from '@/components/MotionPrimitives';
+import { ReceiptModal } from '@/components/ReceiptModal';
+import { ReservationVoucherModal } from '@/components/ReservationVoucherModal';
 import { ORDER_STATUS_I18N, RESERVATION_STATUS_I18N } from '@/lib/i18n';
 import {
   formatDateTimeFr,
@@ -27,6 +34,7 @@ import {
   formatOrderDestination,
   type Order,
   type OrderStatus,
+  type ReservationRequest,
   type RestaurantConfig,
   type SiteLanguage,
 } from '@/lib/types';
@@ -94,10 +102,12 @@ function OrderHistoryCard({
   order,
   restaurant,
   lang,
+  onViewInvoice,
 }: {
   order: Order;
   restaurant: RestaurantConfig;
   lang: SiteLanguage;
+  onViewInvoice: (order: Order) => void;
 }) {
   const { t } = useLanguage();
   const statusLabel = ORDER_STATUS_I18N[lang][order.status];
@@ -187,10 +197,68 @@ function OrderHistoryCard({
         </div>
       )}
 
-      <div className="flex items-baseline justify-between border-t border-white/5 pt-2.5">
-        <span className="text-[11px] uppercase tracking-[0.14em] text-[#A8A095]">
-          {order.paymentMethod === 'mobile_money' ? t.order.mobileMoney : t.order.cash}
-        </span>
+      {order.fulfillment === 'livraison' && (
+        <div className="border border-sky-500/30 bg-sky-500/10 px-3 py-2.5 text-xs space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-medium text-sky-200">
+              <Truck className="w-3.5 h-3.5 text-sky-300" />
+              {t.profile.driverContactTitle}
+            </span>
+            <span className="text-[10px] text-sky-300">
+              {order.deliveryStatus === 'livree'
+                ? t.profile.driverDelivered
+                : order.deliveryStatus === 'en_cours'
+                ? t.profile.driverEnRoute
+                : t.profile.driverWaiting}
+            </span>
+          </div>
+          {order.driverName ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[#F5F2EC] font-medium">
+                {order.driverName}
+                {order.driverPhone ? ` · ${order.driverPhone}` : ''}
+              </span>
+              {order.driverPhone && (
+                <div className="flex gap-1.5">
+                  <a
+                    href={`tel:${order.driverPhone.replace(/[^\d+]/g, '')}`}
+                    className="inline-flex items-center gap-1 px-2 py-1 border border-emerald-500/40 bg-emerald-500/15 text-emerald-200 text-[10px] font-semibold"
+                  >
+                    <Phone className="w-3 h-3" />
+                    {t.profile.callDriver}
+                  </a>
+                  <a
+                    href={`https://wa.me/${order.driverPhone.replace(/[^\d]/g, '')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2 py-1 border border-white/15 bg-[#141413] text-[#F5F2EC] text-[10px] font-semibold"
+                  >
+                    <MessageCircle className="w-3 h-3 text-emerald-400" />
+                    {t.profile.whatsappDriver}
+                  </a>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-[11px] text-[#C9C2B6]">{t.order.driverPhonePending}</p>
+          )}
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-3 border-t border-white/5 pt-2.5">
+        <div className="space-y-1">
+          <span className="block text-[11px] uppercase tracking-[0.14em] text-[#A8A095]">
+            {order.paymentMethod === 'mobile_money' ? t.order.mobileMoney : t.order.cash}
+          </span>
+          <button
+            type="button"
+            onClick={() => onViewInvoice(order)}
+            className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.12em] text-[#F7B733] hover:underline cursor-pointer"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            {t.profile.viewInvoice}
+          </button>
+        </div>
         <div className="text-right">
           <span className="font-mono-tabular text-sm font-semibold text-[#F5F2EC]">
             {formatMoney(order.totalMinor, order.currency)}
@@ -221,6 +289,7 @@ export function CustomerProfileMenu({
   const {
     customer,
     orders,
+    reservations,
     isAuthenticated,
     openAuthModal,
     openProfileDrawer,
@@ -230,6 +299,7 @@ export function CustomerProfileMenu({
   const activeOrders = orders.filter((o) =>
     ['en_attente_serveur', 'validee_cuisine', 'prete', 'servie'].includes(o.status)
   );
+  const confirmedResvCount = reservations.filter((r) => r.status === 'confirmee').length;
 
   if (isAuthenticated && customer) {
     return (
@@ -253,11 +323,11 @@ export function CustomerProfileMenu({
         <span className="max-w-[84px] sm:max-w-[110px] truncate font-medium tracking-[0.06em]">
           {getFirstName(customer.fullName)}
         </span>
-        {activeOrders.length > 0 && (
+        {(activeOrders.length > 0 || confirmedResvCount > 0) && (
           <span
             className="w-2 h-2 shrink-0"
             style={{ backgroundColor: '#10B981' }}
-            title={`${activeOrders.length}`}
+            title={`${activeOrders.length + confirmedResvCount}`}
           />
         )}
       </button>
@@ -300,8 +370,11 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
     authPromptReason,
     profileDrawerOpen,
     profileTab,
+    reservationNotice,
+    dismissReservationNotice,
     closeAuthModal,
     setAuthModalMode,
+    openProfileDrawer,
     closeProfileDrawer,
     setProfileTab,
     login,
@@ -325,6 +398,8 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
   const [showPass, setShowPass] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [prevModalKey, setPrevModalKey] = useState('');
+  const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<Order | null>(null);
+  const [selectedVoucherResv, setSelectedVoucherResv] = useState<ReservationRequest | null>(null);
 
   const modalKey = `${authModalOpen}:${authModalMode}`;
   if (modalKey !== prevModalKey) {
@@ -463,6 +538,69 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
 
   return createPortal(
     <>
+      {/* Notification en direct lorsqu'une réservation est validée ou refusée par le gérant */}
+      <AnimatePresence>
+        {reservationNotice && isAuthenticated && (
+          <motion.div
+            initial={{ opacity: 0, y: -16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -16 }}
+            transition={{ duration: 0.22, ease: EDITORIAL_EASE }}
+            role="status"
+            className={`fixed top-20 right-4 z-[95] w-[calc(100%-2rem)] max-w-sm border p-4 shadow-2xl space-y-2.5 ${
+              reservationNotice.status === 'confirmee'
+                ? 'bg-[#13221A] border-emerald-500/50 text-emerald-100'
+                : 'bg-[#2B1516] border-red-500/50 text-red-100'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-0.5">
+                <div className="text-xs uppercase tracking-[0.14em] font-semibold">
+                  {reservationNotice.status === 'confirmee'
+                    ? t.profile.confirmedBannerTitle
+                    : t.profile.refusedBannerTitle}
+                </div>
+                <div className="text-xs opacity-90">
+                  {reservationNotice.reservationCode} · {reservationNotice.date} à{' '}
+                  {reservationNotice.time} ({reservationNotice.partySize} {t.profile.partyOf})
+                </div>
+                {reservationNotice.status === 'confirmee' && (
+                  <div className="text-[11px] opacity-85">
+                    {t.profile.assignedWaiter} :{' '}
+                    <strong>
+                      {reservationNotice.assignedWaiterName || t.profile.allWaitersLabel}
+                    </strong>
+                  </div>
+                )}
+                {reservationNotice.responseNote && (
+                  <div className="text-[11px] opacity-90 pt-0.5">
+                    « {reservationNotice.responseNote} »
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                aria-label={t.profile.close}
+                onClick={dismissReservationNotice}
+                className="p-1 opacity-75 hover:opacity-100 cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                dismissReservationNotice();
+                openProfileDrawer('reservations');
+              }}
+              className="text-[11px] uppercase tracking-[0.14em] underline underline-offset-4 cursor-pointer"
+            >
+              {t.profile.viewBookings}
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Modal Connexion / Inscription (toujours ancré au body, au-dessus de tout le site) */}
       <AnimatePresence>
         {authModalOpen && (
@@ -839,6 +977,7 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                                   order={order}
                                   restaurant={restaurant}
                                   lang={lang}
+                                  onViewInvoice={setSelectedInvoiceOrder}
                                 />
                               ))}
                             </div>
@@ -856,6 +995,7 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                                   order={order}
                                   restaurant={restaurant}
                                   lang={lang}
+                                  onViewInvoice={setSelectedInvoiceOrder}
                                 />
                               ))}
                             </div>
@@ -908,6 +1048,40 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                               {RESERVATION_STATUS_I18N[lang][resv.status]}
                             </span>
                           </div>
+                          {resv.status === 'confirmee' && (
+                            <div className="border border-emerald-500/35 bg-emerald-500/10 px-3 py-2.5 text-xs text-emerald-100 space-y-2">
+                              <div className="space-y-0.5">
+                                <div className="font-medium text-emerald-300">
+                                  {t.profile.confirmedBannerTitle}
+                                  {resv.validatedAt
+                                    ? ` · ${formatDateTimeFr(resv.validatedAt)}`
+                                    : ''}
+                                </div>
+                                <div>
+                                  {t.profile.assignedWaiter} :{' '}
+                                  <strong className="text-emerald-200">
+                                    {resv.assignedWaiterName || t.profile.allWaitersLabel}
+                                  </strong>
+                                </div>
+                                {resv.voucherCode && (
+                                  <div className="font-mono-tabular text-[11px] text-[#F7B733]">
+                                    {resv.voucherType === 'bon_paiement'
+                                      ? t.reservation.voucherPaymentTitle
+                                      : t.reservation.voucherConfirmTitle}{' '}
+                                    : {resv.voucherCode}
+                                  </div>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedVoucherResv(resv)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#F59B0A] hover:bg-[#D97706] text-[#121110] text-[11px] font-semibold uppercase tracking-[0.12em] cursor-pointer"
+                              >
+                                <QrCode className="w-3.5 h-3.5" />
+                                {t.profile.viewVoucherQr}
+                              </button>
+                            </div>
+                          )}
                           {resv.notes && (
                             <p className="text-xs text-[#C9C2B6] border-t border-white/5 pt-2">
                               {resv.notes}
@@ -1088,6 +1262,25 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
           </div>
         )}
       </AnimatePresence>
+
+      {selectedInvoiceOrder && (
+        <ReceiptModal
+          order={selectedInvoiceOrder}
+          restaurant={restaurant}
+          lang={lang}
+          title={t.profile.viewInvoice}
+          onClose={() => setSelectedInvoiceOrder(null)}
+        />
+      )}
+
+      {selectedVoucherResv && (
+        <ReservationVoucherModal
+          reservation={selectedVoucherResv}
+          restaurant={restaurant}
+          lang={lang}
+          onClose={() => setSelectedVoucherResv(null)}
+        />
+      )}
     </>,
     document.body
   );

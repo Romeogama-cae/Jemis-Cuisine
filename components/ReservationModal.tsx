@@ -2,8 +2,8 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Calendar, CheckCircle2, Clock, Mail, Users, X } from 'lucide-react';
-import type { DiningTable, ReservationRequest } from '@/lib/types';
+import { Calendar, CheckCircle2, Clock, CreditCard, Mail, Smartphone, Users, Wallet, X } from 'lucide-react';
+import type { DiningTable, ReservationPaymentChoice, ReservationRequest } from '@/lib/types';
 import { useCustomerAuth } from '@/components/CustomerAuthContext';
 import { useLanguage } from '@/components/LanguageContext';
 import { EDITORIAL_EASE } from '@/components/MotionPrimitives';
@@ -62,6 +62,7 @@ export function ReservationFormFields({
   const [time, setTime] = useState(() => initialTime || '19:30');
   const [partySize, setPartySize] = useState(() => initialPartySize || 2);
   const [zone, setZone] = useState(zones[0] || 'Salle principale');
+  const [paymentChoice, setPaymentChoice] = useState<ReservationPaymentChoice>('express');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +85,7 @@ export function ReservationFormFields({
     setTime('19:30');
     setPartySize(2);
     setZone(zones[0] || 'Salle principale');
+    setPaymentChoice('express');
     setNotes('');
     setError(null);
     setConfirmed(null);
@@ -131,6 +133,7 @@ export function ReservationFormFields({
           time: normalizedTime,
           partySize,
           zone: normalizedZone,
+          paymentChoice,
           notes: notes.trim(),
         }),
       });
@@ -194,6 +197,12 @@ export function ReservationFormFields({
             {restaurantPhone}
           </span>
           .
+        </div>
+
+        <div className="border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-200 leading-relaxed">
+          {confirmed.paymentChoice === 'express'
+            ? t.reservation.voucherNoticeExpress
+            : t.reservation.voucherNoticeConfirmed}
         </div>
 
         <div className="flex flex-wrap gap-3 pt-1">
@@ -368,6 +377,63 @@ export function ReservationFormFields({
             </option>
           ))}
         </select>
+      </div>
+
+      <div className="space-y-2">
+        <label className="block text-[11px] uppercase tracking-[0.16em] text-[#C9C2B6]">
+          {t.reservation.paymentChoiceLabel}
+        </label>
+        <div className="grid grid-cols-1 gap-2">
+          {(
+            [
+              {
+                value: 'express' as const,
+                title: t.reservation.payExpress,
+                desc: t.reservation.payExpressDesc,
+                icon: Wallet,
+              },
+              {
+                value: 'en_ligne' as const,
+                title: t.reservation.payOnline,
+                desc: t.reservation.payOnlineDesc,
+                icon: CreditCard,
+              },
+              {
+                value: 'mobile_money' as const,
+                title: t.reservation.payMobileMoney,
+                desc: t.reservation.payMobileMoneyDesc,
+                icon: Smartphone,
+              },
+            ] as const
+          ).map((opt) => {
+            const Icon = opt.icon;
+            const active = paymentChoice === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  idempotencyRef.current = null;
+                  setPaymentChoice(opt.value);
+                }}
+                className={`w-full text-left border p-3 transition-colors cursor-pointer flex items-start gap-3 ${
+                  active
+                    ? 'border-[#F59B0A] bg-[#F59B0A]/12 text-[#F5F2EC]'
+                    : 'border-white/15 bg-[#111111] text-[#C9C2B6] hover:border-white/35'
+                }`}
+              >
+                <Icon
+                  className="w-4 h-4 shrink-0 mt-0.5"
+                  style={{ color: active ? accentColor : '#8E877B' }}
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#F5F2EC]">{opt.title}</div>
+                  <div className="text-[11px] text-[#A89F92] mt-0.5 leading-snug">{opt.desc}</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="space-y-1.5">

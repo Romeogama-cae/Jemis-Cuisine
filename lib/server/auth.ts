@@ -89,6 +89,7 @@ const ROLE_PREFIX: Record<StaffRole, string> = {
   serveur: 'srv',
   cuisine: 'cui',
   caisse: 'cai',
+  livreur: 'liv',
 };
 
 export function generateStaffUsername(

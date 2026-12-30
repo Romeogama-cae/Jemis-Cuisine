@@ -14,6 +14,7 @@ const reservationSchema = z.object({
   partySize: z.number().int().min(1).max(30),
   zone: z.string().trim().max(40).optional(),
   notes: z.string().trim().max(400).optional(),
+  paymentChoice: z.enum(['express', 'en_ligne', 'mobile_money']).optional(),
 });
 
 export async function POST(req: NextRequest) {

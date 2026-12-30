@@ -23,8 +23,10 @@ import type {
   PublicCustomerReview,
   PublicCustomerUser,
   PublicStaffUser,
+  ReservationPaymentChoice,
   ReservationRequest,
   ReservationStatus,
+  ReservationVoucherType,
   RestaurantConfig,
   StaffRole,
 } from '@/lib/types';
@@ -621,6 +623,7 @@ export function sanitizeUser(user: StoredStaffUser): PublicStaffUser {
   void _s;
   return {
     ...safe,
+    phone: safe.phone ?? null,
     approvalStatus: safe.approvalStatus ?? 'approved',
   };
 }
@@ -791,6 +794,12 @@ export function createOrderServerSide(params: {
     servedById: null,
     servedByName: null,
     servedAt: null,
+    driverId: null,
+    driverName: null,
+    driverPhone: null,
+    deliveryStatus: params.fulfillment === 'livraison' ? 'en_attente_livreur' : null,
+    driverAssignedAt: null,
+    deliveredAt: null,
     paidAt: null,
     receiptNumber: null,
     payment: null,
@@ -880,6 +889,97 @@ export function transitionServedOrder(orderId: string, actor: { id: string; full
   order.servedById = actor.id;
   order.servedByName = actor.fullName;
   order.servedAt = new Date().toISOString();
+  persistStore(store);
+  publishEvent({ type: 'order_updated', orderId: order.id, orderCode: order.orderCode, status: order.status });
+  return order;
+}
+
+export function transitionDeliveryOrder(params: {
+  orderId: string;
+  action: 'claim' | 'deliver' | 'assign';
+  actor: { id: string; fullName: string; role: StaffRole; phone?: string | null };
+  driver?: { id: string; fullName: string; phone?: string | null } | null;
+  driverPhoneOverride?: string | null;
+}): StoredOrder {
+  const store = getStore();
+  const order = store.orders.find((o) => o.id === params.orderId);
+  if (!order) throw new Error('Commande introuvable.');
+  if (order.fulfillment !== 'livraison') {
+    throw new Error('Cette commande n’est pas une livraison.');
+  }
+  if (order.status === 'refusee' || order.status === 'annulee' || order.status === 'en_attente_serveur') {
+    throw new Error('Cette commande ne peut pas encore être prise en charge en livraison.');
+  }
+
+  const nowIso = new Date().toISOString();
+  const cleanOverridePhone = (params.driverPhoneOverride || '').trim().slice(0, 30) || null;
+
+  if (params.action === 'assign') {
+    if (params.actor.role !== 'gerant' && params.actor.role !== 'serveur') {
+      throw new Error('Seul un gérant ou un serveur peut assigner un livreur.');
+    }
+    if (!params.driver) {
+      throw new Error('Veuillez sélectionner un livreur.');
+    }
+    order.driverId = params.driver.id;
+    order.driverName = params.driver.fullName;
+    order.driverPhone = cleanOverridePhone || params.driver.phone || null;
+    order.driverAssignedAt = nowIso;
+    if (order.deliveryStatus !== 'livree') {
+      order.deliveryStatus = order.status === 'prete' || order.status === 'servie' ? 'en_cours' : 'en_attente_livreur';
+    }
+    persistStore(store);
+    publishEvent({ type: 'order_updated', orderId: order.id, orderCode: order.orderCode, status: order.status });
+    return order;
+  }
+
+  if (params.action === 'claim') {
+    if (order.deliveryStatus === 'livree') {
+      throw new Error('Cette livraison est déjà terminée.');
+    }
+    if (order.driverId && order.driverId !== params.actor.id && params.actor.role === 'livreur') {
+      throw new Error(`Cette livraison est déjà prise en charge par ${order.driverName || 'un autre livreur'}.`);
+    }
+    order.driverId = params.actor.id;
+    order.driverName = params.actor.fullName;
+    order.driverPhone = cleanOverridePhone || params.actor.phone || order.driverPhone || null;
+    order.driverAssignedAt = nowIso;
+    order.deliveryStatus = 'en_cours';
+    // Synchronise aussi le téléphone sur le profil livreur s'il était vide
+    if (cleanOverridePhone) {
+      const storedActor = store.staffUsers.find((u) => u.id === params.actor.id);
+      if (storedActor && !storedActor.phone) {
+        storedActor.phone = cleanOverridePhone;
+      }
+    }
+    persistStore(store);
+    publishEvent({ type: 'order_updated', orderId: order.id, orderCode: order.orderCode, status: order.status });
+    return order;
+  }
+
+  // action === 'deliver'
+  if (order.deliveryStatus === 'livree') {
+    throw new Error('Cette livraison est déjà marquée comme livrée.');
+  }
+  if (params.actor.role === 'livreur' && order.driverId && order.driverId !== params.actor.id) {
+    throw new Error(`Seul ${order.driverName || 'le livreur assigné'} peut clôturer cette livraison.`);
+  }
+  if (!order.driverId) {
+    order.driverId = params.actor.id;
+    order.driverName = params.actor.fullName;
+    order.driverPhone = cleanOverridePhone || params.actor.phone || null;
+    order.driverAssignedAt = nowIso;
+  } else if (cleanOverridePhone) {
+    order.driverPhone = cleanOverridePhone;
+  }
+  order.deliveryStatus = 'livree';
+  order.deliveredAt = nowIso;
+  if (order.status === 'prete') {
+    order.status = 'servie';
+    order.servedById = params.actor.id;
+    order.servedByName = params.actor.fullName;
+    order.servedAt = nowIso;
+  }
   persistStore(store);
   publishEvent({ type: 'order_updated', orderId: order.id, orderCode: order.orderCode, status: order.status });
   return order;
@@ -1159,6 +1259,7 @@ export function createReservationRequest(params: {
   partySize: number;
   zone?: string;
   notes?: string;
+  paymentChoice?: ReservationPaymentChoice;
 }): { reservation: ReservationRequest; duplicate: boolean } {
   const store = getStore();
   if (!Array.isArray(store.reservations)) {
@@ -1174,6 +1275,7 @@ export function createReservationRequest(params: {
 
   const nextSeq = (store.reservationSeq ?? 1000) + 1;
   store.reservationSeq = nextSeq;
+  const paymentChoice: ReservationPaymentChoice = params.paymentChoice || 'express';
 
   const reservation: ReservationRequest = {
     id: `res-${crypto.randomUUID()}`,
@@ -1188,8 +1290,16 @@ export function createReservationRequest(params: {
     partySize: params.partySize,
     zone: (params.zone || 'Salle principale').trim(),
     notes: (params.notes || '').trim(),
+    paymentChoice,
+    voucherCode: null,
+    voucherType: null,
+    voucherGeneratedAt: null,
     status: 'en_attente',
     responseNote: null,
+    assignedWaiterId: null,
+    assignedWaiterName: null,
+    validatedByName: null,
+    validatedAt: null,
     createdAt: new Date().toISOString(),
   };
 
@@ -1201,14 +1311,45 @@ export function createReservationRequest(params: {
 export function updateReservationStatus(
   id: string,
   status: ReservationStatus,
-  responseNote?: string
+  options?: {
+    responseNote?: string;
+    assignedWaiterId?: string | null;
+    assignedWaiterName?: string | null;
+    validatedByName?: string | null;
+    validatedAt?: string | null;
+  }
 ): ReservationRequest | null {
   const store = getStore();
   if (!Array.isArray(store.reservations)) return null;
   const target = store.reservations.find((r) => r.id === id);
   if (!target) return null;
   target.status = status;
-  if (responseNote !== undefined) target.responseNote = responseNote.trim() || null;
+  if (options?.responseNote !== undefined) {
+    target.responseNote = options.responseNote.trim() || null;
+  }
+  if (options?.assignedWaiterId !== undefined) {
+    target.assignedWaiterId = options.assignedWaiterId || null;
+  }
+  if (options?.assignedWaiterName !== undefined) {
+    target.assignedWaiterName = options.assignedWaiterName || null;
+  }
+  if (options?.validatedByName !== undefined) {
+    target.validatedByName = options.validatedByName || null;
+  }
+  if (options?.validatedAt !== undefined) {
+    target.validatedAt = options.validatedAt || null;
+  }
+  if (status === 'confirmee' && !target.voucherCode) {
+    const choice: ReservationPaymentChoice = target.paymentChoice || 'express';
+    const voucherType: ReservationVoucherType =
+      choice === 'express' ? 'bon_paiement' : 'bon_confirmation';
+    const prefix = voucherType === 'bon_paiement' ? 'BON-PAY' : 'BON-RES';
+    const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
+    target.paymentChoice = choice;
+    target.voucherType = voucherType;
+    target.voucherCode = `${prefix}-${target.reservationCode.replace('RES-', '')}-${suffix}`;
+    target.voucherGeneratedAt = new Date().toISOString();
+  }
   persistStore(store);
   return target;
 }
