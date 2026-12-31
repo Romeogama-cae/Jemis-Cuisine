@@ -431,10 +431,7 @@ export function LandingShowcase({
       {/* ESPACE CONCIERGERIE : RÉSERVATIONS | EXPÉRIENCES */}
       <section id="experiences" className="bg-[#0E0D0C] border-b border-white/[0.08]">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-14 sm:pt-20">
-          <div className="text-center max-w-2xl mx-auto space-y-3 pb-10">
-            <p className="text-[11px] uppercase tracking-[0.26em] font-medium" style={{ color: accent }}>
-              {lang === 'en' ? 'Concierge & Services' : 'Conciergerie & Services'}
-            </p>
+          <div className="text-center max-w-2xl mx-auto pb-10">
             <h2 className="font-display font-medium text-3xl sm:text-4xl text-[#F4EFE6] headline-balance">
               {lang === 'en'
                 ? 'Reserve a table or order to your door'

@@ -1,11 +1,15 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   AlertTriangle,
   Banknote,
   Ban,
   Calculator,
+  CreditCard,
+  Download,
+  Eye,
   MapPin,
   Phone,
   Printer,
@@ -14,14 +18,15 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  CardBrand,
   DailyClosing,
   FulfillmentType,
   MobileMoneyProvider,
   Order,
-  PaymentMethod,
   RestaurantConfig,
 } from '@/lib/types';
 import {
+  CARD_BRAND_LABELS,
   formatDateTimeFr,
   formatMinorInput,
   formatMoney,
@@ -31,7 +36,15 @@ import {
   STATUS_LABELS,
 } from '@/lib/types';
 import { useAuth } from '@/components/AuthContext';
+import { downloadReceiptPdf } from '@/lib/pdf-export';
 import { ReceiptModal } from '@/components/ReceiptModal';
+import {
+  createInitialPaymentDetails,
+  extractCardLast4,
+  PaymentSelector,
+  validatePaymentDetails,
+  type PaymentDetailsValue,
+} from '@/components/PaymentSelector';
 
 interface CashierViewProps {
   restaurant: RestaurantConfig;
@@ -71,15 +84,17 @@ export function CashierView({
 }: CashierViewProps) {
   const { authFetch } = useAuth();
   const [payingOrder, setPayingOrder] = useState<Order | null>(null);
-  const [method, setMethod] = useState<PaymentMethod>('especes');
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsValue>(() =>
+    createInitialPaymentDetails('', '', 'express')
+  );
   const [tenderedRaw, setTenderedRaw] = useState('');
-  const [mobileProvider, setMobileProvider] = useState<MobileMoneyProvider>('mpesa');
-  const [mobileReference, setMobileReference] = useState('');
   const [busy, setBusy] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
 
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
+  const [receiptAutoPrint, setReceiptAutoPrint] = useState(false);
+  const [pdfBusyId, setPdfBusyId] = useState<string | null>(null);
   const [cancellingOrder, setCancellingOrder] = useState<Order | null>(null);
   const [cancelReason, setCancelReason] = useState('');
 
@@ -180,32 +195,67 @@ export function CashierView({
       orange_money: 0,
       afrimoney: 0,
     };
+    const cardByBrand: Record<CardBrand, number> = {
+      visa: 0,
+      mastercard: 0,
+      amex: 0,
+      unionpay: 0,
+    };
     for (const o of paidToday) {
       if (o.payment?.method === 'especes') cash += o.payment.amountDueMinor;
+      if (o.payment?.method === 'carte') {
+        const brand = o.payment.cardBrand || 'visa';
+        cardByBrand[brand] += o.payment.amountDueMinor;
+      }
       if (o.payment?.method === 'mobile_money' && o.payment.mobileProvider) {
         mobileByProvider[o.payment.mobileProvider] += o.payment.amountDueMinor;
       }
     }
     const mobile = Object.values(mobileByProvider).reduce((a, b) => a + b, 0);
+    const card = Object.values(cardByBrand).reduce((a, b) => a + b, 0);
     return {
       count: paidToday.length,
       cancelledCount: cancelledToday.length,
       cash,
+      card,
+      cardByBrand,
       mobile,
       mobileByProvider,
-      total: cash + mobile,
+      total: cash + card + mobile,
     };
   }, [orders]);
 
   const openPayModal = (order: Order) => {
     setPayingOrder(order);
-    setMethod(order.paymentMethod);
+    const initialMethod =
+      order.paymentMethod === 'carte'
+        ? 'carte'
+        : order.paymentMethod === 'especes'
+          ? 'express'
+          : 'mobile_money';
+    setPaymentDetails({
+      method: initialMethod,
+      mobileProvider: order.paymentMobileProvider || 'mpesa',
+      mobilePhone: order.paymentMobilePhone || order.customerPhone || '',
+      mobileReference: order.paymentMobileReference || '',
+      cardBrand: order.paymentCardBrand || 'visa',
+      cardNumber: order.paymentCardLast4 || '',
+      cardExpiry: '',
+      cardCvv: '',
+      cardHolder: order.paymentCardHolder || order.customerName || '',
+    });
     setTenderedRaw(formatMinorInput(order.totalMinor, order.currency));
-    setMobileProvider('mpesa');
-    setMobileReference('');
     setModalError(null);
     setPageError(null);
   };
+
+  const tenderedMinor = payingOrder
+    ? parseMoneyInput(tenderedRaw, payingOrder.currency)
+    : Number.NaN;
+  const changeDueMinor =
+    payingOrder && Number.isFinite(tenderedMinor)
+      ? tenderedMinor - payingOrder.totalMinor
+      : null;
 
   const openCancelModal = (order: Order) => {
     setCancellingOrder(order);
@@ -222,29 +272,51 @@ export function CashierView({
     setClosingOpen(true);
   };
 
-  const tenderedMinor = payingOrder ? parseMoneyInput(tenderedRaw, payingOrder.currency) : NaN;
-  const changeDueMinor =
-    payingOrder && Number.isFinite(tenderedMinor) ? tenderedMinor - payingOrder.totalMinor : null;
-
   const closingDeclaredMinor = parseMoneyInput(cashDeclaredRaw, restaurant.currency);
   const closingVarianceMinor = Number.isFinite(closingDeclaredMinor)
     ? closingDeclaredMinor - todayStats.cash
     : null;
 
-  const quickBills =
-    payingOrder?.currency === 'USD'
-      ? Array.from(new Set([payingOrder.totalMinor, 2000, 5000, 10000])).sort((a, b) => a - b).slice(0, 4)
-      : [20000, 50000, 100000, 150000];
-
   const handleConfirmPay = async () => {
     if (!payingOrder || busy) return;
+    if (paymentDetails.method === 'express') {
+      if (changeDueMinor === null || changeDueMinor < 0) {
+        setModalError('Le montant reçu est insuffisant pour solder cette commande.');
+        return;
+      }
+    } else {
+      const errMsg = validatePaymentDetails(paymentDetails, {
+        lang: 'fr',
+        requireReference: true,
+        requireCardFullFields: false,
+      });
+      if (errMsg) {
+        setModalError(errMsg);
+        return;
+      }
+    }
     setModalError(null);
     setBusy(true);
     try {
       const payload =
-        method === 'especes'
-          ? { method, amountTenderedMinor: tenderedMinor }
-          : { method, mobileProvider, mobileReference: mobileReference.trim() };
+        paymentDetails.method === 'express'
+          ? {
+              method: 'especes' as const,
+              amountTenderedMinor: tenderedMinor,
+            }
+          : paymentDetails.method === 'carte'
+            ? {
+                method: 'carte' as const,
+                cardBrand: paymentDetails.cardBrand,
+                cardLast4: extractCardLast4(paymentDetails.cardNumber),
+                cardHolder: paymentDetails.cardHolder.trim() || null,
+              }
+            : {
+                method: 'mobile_money' as const,
+                mobileProvider: paymentDetails.mobileProvider,
+                mobilePhone: paymentDetails.mobilePhone.trim() || null,
+                mobileReference: paymentDetails.mobileReference.trim(),
+              };
 
       const res = await authFetch(`/api/staff/orders/${payingOrder.id}/pay`, {
         method: 'POST',
@@ -314,24 +386,22 @@ export function CashierView({
   };
 
   const totalFc = formatFcEquivalent(todayStats.total, restaurant.currency, rateFc);
-  const cashFc = formatFcEquivalent(todayStats.cash, restaurant.currency, rateFc);
+  const cardFc = formatFcEquivalent(todayStats.card, restaurant.currency, rateFc);
   const pendingFc = formatFcEquivalent(pipelineCounts.pendingTotal, restaurant.currency, rateFc);
 
   return (
     <div className="space-y-6">
       {/* En-tête caisse */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
-        <div>
-          <p className="text-[10px] uppercase tracking-[0.26em] text-[#F59B0A] mb-1">
-            Encaissement & clôture
-          </p>
-          <h1 className="font-display font-medium text-3xl text-[#F4EFE6]">Caisse & reçus</h1>
-          <p className="text-sm text-[#ABA295] mt-1">
-            Reliée en direct aux commandes clients, au service, à la cuisine et aux rapports gérant
-            {restaurant.currency === 'USD' && rateFc > 0
-              ? ` · Taux : 1 $ = ${rateFc.toLocaleString('fr-FR')} FC`
-              : ''}
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
+        <div className="flex flex-wrap items-baseline gap-3">
+          <h1 className="font-display font-medium text-2xl sm:text-3xl text-[#F4EFE6]">
+            Caisse & reçus
+          </h1>
+          {restaurant.currency === 'USD' && rateFc > 0 && (
+            <span className="font-mono-tabular text-xs text-[#ABA295]">
+              1 $ = {rateFc.toLocaleString('fr-FR')} FC
+            </span>
+          )}
         </div>
         <button
           type="button"
@@ -343,30 +413,39 @@ export function CashierView({
         </button>
       </div>
 
-      {/* Résumé temps réel de la journée */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 border border-white/[0.08] bg-[#151412] divide-y lg:divide-y-0 lg:divide-x divide-white/[0.08]">
-        <div className="p-5 space-y-1">
+      {/* Résumé temps réel de la journée (bordures hairline uniformes) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-white/[0.08] border border-white/[0.08]">
+        <div className="bg-[#151412] p-5 space-y-1">
           <div className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">Encaissé aujourd’hui</div>
           <div className="font-mono-tabular font-semibold text-2xl text-[#F59B0A]">
             {formatMoney(todayStats.total, restaurant.currency)}
           </div>
           <div className="text-xs text-[#7E766B]">
             {todayStats.count} payée{todayStats.count > 1 ? 's' : ''}
-            {totalFc ? ` · ${totalFc}` : ''}
+            {todayStats.cash > 0
+              ? ` · Express : ${formatMoney(todayStats.cash, restaurant.currency)}`
+              : totalFc
+                ? ` · ${totalFc}`
+                : ''}
           </div>
         </div>
 
-        <div className="p-5 space-y-1 border-l border-white/[0.08] lg:border-l-0">
-          <div className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">Espèces en caisse</div>
+        <div className="bg-[#151412] p-5 space-y-1">
+          <div className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">Carte bancaire</div>
           <div className="font-mono-tabular font-semibold text-2xl text-[#F4EFE6]">
-            {formatMoney(todayStats.cash, restaurant.currency)}
+            {formatMoney(todayStats.card, restaurant.currency)}
           </div>
-          <div className="text-xs text-[#7E766B]">
-            {cashFc || 'Tiroir espèces du jour'}
+          <div className="text-xs text-[#7E766B] truncate">
+            {todayStats.card > 0
+              ? (Object.entries(CARD_BRAND_LABELS) as [CardBrand, string][])
+                  .filter(([k]) => todayStats.cardByBrand[k] > 0)
+                  .map(([k, label]) => `${label}: ${formatMoney(todayStats.cardByBrand[k], restaurant.currency)}`)
+                  .join(' · ')
+              : cardFc || 'Visa · Mastercard · Amex · UnionPay'}
           </div>
         </div>
 
-        <div className="p-5 space-y-1">
+        <div className="bg-[#151412] p-5 space-y-1">
           <div className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">Mobile Money vérifié</div>
           <div className="font-mono-tabular font-semibold text-2xl text-[#F4EFE6]">
             {formatMoney(todayStats.mobile, restaurant.currency)}
@@ -381,7 +460,7 @@ export function CashierView({
           </div>
         </div>
 
-        <div className="p-5 space-y-1 border-l border-white/[0.08] lg:border-l-0">
+        <div className="bg-[#151412] p-5 space-y-1">
           <div className="text-[11px] uppercase tracking-[0.14em] text-[#ABA295]">Reste à encaisser</div>
           <div className="font-mono-tabular font-semibold text-2xl text-[#F59B0A]">
             {formatMoney(pipelineCounts.pendingTotal, restaurant.currency)}
@@ -396,28 +475,33 @@ export function CashierView({
       {/* Onglets + filtres + recherche */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-white/[0.08] pb-3">
         <div className="flex items-center gap-6">
-          <button
-            type="button"
-            onClick={() => setTab('encaisser')}
-            className={`pb-2.5 text-[11px] uppercase tracking-[0.16em] border-b-2 -mb-[13px] cursor-pointer whitespace-nowrap transition-colors ${
-              tab === 'encaisser'
-                ? 'border-[#F59B0A] text-[#F4EFE6] font-semibold'
-                : 'border-transparent text-[#ABA295] hover:text-[#F4EFE6]'
-            }`}
-          >
-            À encaisser ({pipelineCounts.payableCount})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('historique')}
-            className={`pb-2.5 text-[11px] uppercase tracking-[0.16em] border-b-2 -mb-[13px] cursor-pointer whitespace-nowrap transition-colors ${
-              tab === 'historique'
-                ? 'border-[#F59B0A] text-[#F4EFE6] font-semibold'
-                : 'border-transparent text-[#ABA295] hover:text-[#F4EFE6]'
-            }`}
-          >
-            Historique ({pipelineCounts.historyCount})
-          </button>
+          {(
+            [
+              ['encaisser', `À encaisser (${pipelineCounts.payableCount})`],
+              ['historique', `Historique (${pipelineCounts.historyCount})`],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTab(key)}
+              className={`relative pb-2.5 text-[11px] uppercase tracking-[0.16em] -mb-[13px] cursor-pointer whitespace-nowrap transition-colors ${
+                tab === key
+                  ? 'text-[#F4EFE6] font-semibold'
+                  : 'text-[#ABA295] hover:text-[#F4EFE6]'
+              }`}
+            >
+              {label}
+              {tab === key && (
+                <motion.span
+                  layoutId="cashier-tab-underline"
+                  className="absolute inset-x-0 bottom-0 h-[2px]"
+                  style={{ backgroundColor: accent }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                />
+              )}
+            </button>
+          ))}
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -584,7 +668,9 @@ export function CashierView({
                       className="flex-1 min-h-[44px] px-4 rounded-xl text-[#121110] text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
                       style={{ backgroundColor: accent }}
                     >
-                      {order.paymentMethod === 'mobile_money' ? (
+                      {order.paymentMethod === 'carte' ? (
+                        <CreditCard className="w-4 h-4" />
+                      ) : order.paymentMethod === 'mobile_money' ? (
                         <Smartphone className="w-4 h-4" />
                       ) : (
                         <Banknote className="w-4 h-4" />
@@ -644,6 +730,23 @@ export function CashierView({
                       <span className="text-[#FCA5A5]">
                         Refusée · {order.refusalReason || '—'} ({order.refusedByName || 'Serveur'})
                       </span>
+                    ) : order.payment?.method === 'carte' ? (
+                      <div className="space-y-0.5">
+                        <div>
+                          Carte ·{' '}
+                          {order.payment.cardBrand
+                            ? CARD_BRAND_LABELS[order.payment.cardBrand]
+                            : 'Bancaire'}
+                          {order.payment.cardLast4 && (
+                            <span className="font-mono-tabular ml-1">
+                              •••• {order.payment.cardLast4}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-[#A89F92]">
+                          Par {order.payment.cashierName}
+                        </div>
+                      </div>
                     ) : order.payment?.method === 'mobile_money' ? (
                       <div className="space-y-0.5">
                         <div>
@@ -659,7 +762,7 @@ export function CashierView({
                       </div>
                     ) : (
                       <div className="space-y-0.5">
-                        <div>Espèces</div>
+                        <div>Express (sur place)</div>
                         {order.payment?.cashierName && (
                           <div className="text-[11px] text-[#A89F92]">
                             Par {order.payment.cashierName}
@@ -681,14 +784,46 @@ export function CashierView({
                   <td className="py-3 px-4 text-right whitespace-nowrap">
                     <div className="inline-flex items-center gap-2">
                       {order.status !== 'refusee' && (
-                        <button
-                          type="button"
-                          onClick={() => setReceiptOrder(order)}
-                          className="min-h-[36px] px-3 rounded-lg border border-[#F7B733]/14 text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[#22201D] cursor-pointer"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                          Reçu
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReceiptAutoPrint(false);
+                              setReceiptOrder(order);
+                            }}
+                            className="min-h-[34px] px-2.5 rounded-lg border border-white/[0.14] text-xs font-medium inline-flex items-center gap-1 hover:bg-[#22201D] cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            Voir
+                          </button>
+                          <button
+                            type="button"
+                            disabled={pdfBusyId === order.id}
+                            onClick={async () => {
+                              setPdfBusyId(order.id);
+                              try {
+                                await downloadReceiptPdf(order, restaurant, 'fr');
+                              } finally {
+                                setPdfBusyId(null);
+                              }
+                            }}
+                            className="min-h-[34px] px-2.5 rounded-lg border border-[#F59B0A]/45 text-[#F7B733] text-xs font-medium inline-flex items-center gap-1 hover:bg-[#F59B0A]/10 cursor-pointer disabled:opacity-50"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            {pdfBusyId === order.id ? '…' : 'PDF'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReceiptAutoPrint(true);
+                              setReceiptOrder(order);
+                            }}
+                            className="min-h-[34px] px-2.5 rounded-lg border border-white/[0.14] text-xs font-medium inline-flex items-center gap-1 hover:bg-[#22201D] cursor-pointer"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            Imprimer
+                          </button>
+                        </>
                       )}
                       {order.status === 'payee' && (
                         <button
@@ -728,9 +863,10 @@ export function CashierView({
                 <tr>
                   <th className="py-2.5 px-4 font-medium">Date</th>
                   <th className="py-2.5 px-4 font-medium">Caissier / Auteur</th>
-                  <th className="py-2.5 px-4 font-medium text-right">Espèces attendues</th>
-                  <th className="py-2.5 px-4 font-medium text-right">Espèces déclarées</th>
+                  <th className="py-2.5 px-4 font-medium text-right">Express attendu</th>
+                  <th className="py-2.5 px-4 font-medium text-right">Express déclaré</th>
                   <th className="py-2.5 px-4 font-medium text-right">Écart</th>
+                  <th className="py-2.5 px-4 font-medium text-right">Carte</th>
                   <th className="py-2.5 px-4 font-medium text-right">Mobile Money</th>
                   <th className="py-2.5 px-4 font-medium text-right">Total net</th>
                 </tr>
@@ -757,6 +893,9 @@ export function CashierView({
                       {formatMoney(c.cashVarianceMinor, c.currency)}
                     </td>
                     <td className="py-2.5 px-4 text-right font-mono-tabular">
+                      {formatMoney(c.cardTotalMinor || 0, c.currency)}
+                    </td>
+                    <td className="py-2.5 px-4 text-right font-mono-tabular">
                       {formatMoney(c.mobileMoneyTotalMinor, c.currency)}
                     </td>
                     <td className="py-2.5 px-4 text-right font-mono-tabular font-semibold text-[#F7B733]">
@@ -770,13 +909,13 @@ export function CashierView({
         </section>
       )}
 
-      {/* Modal Encaissement */}
+      {/* Modal Encaissement (Express sur place, Mobile Money & Carte bancaire) */}
       {payingOrder && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#1A1917] rounded-2xl border border-[#F7B733]/20 max-w-md w-full p-5 space-y-4">
-            <div className="flex items-start justify-between gap-3">
+          <div className="bg-[#151412] border border-white/[0.14] max-w-md w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl shadow-black/70">
+            <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-white/[0.08] bg-[#0E0D0C]">
               <div>
-                <h3 className="font-display font-bold text-lg text-[#F7B733]">
+                <h3 className="font-display font-medium text-xl text-[#F4EFE6]">
                   Encaisser {payingOrder.orderCode}
                 </h3>
                 <p className="text-xs text-[#A89F92] mt-0.5">
@@ -802,156 +941,117 @@ export function CashierView({
                   setPayingOrder(null);
                   setModalError(null);
                 }}
-                className="min-h-[40px] min-w-[40px] rounded-lg flex items-center justify-center hover:bg-[#22201D] cursor-pointer"
+                className="min-h-[40px] min-w-[40px] border border-white/[0.12] flex items-center justify-center text-[#ABA295] hover:text-[#F4EFE6] hover:border-white/35 cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 p-1 bg-[#22201D] rounded-xl">
-              <button
-                type="button"
-                onClick={() => {
-                  setMethod('especes');
+            <div className="p-5 overflow-y-auto space-y-4">
+              <PaymentSelector
+                value={paymentDetails}
+                onChange={(next) => {
                   setModalError(null);
+                  setPaymentDetails(next);
                 }}
-                className={`min-h-[42px] rounded-lg text-sm font-medium cursor-pointer ${
-                  method === 'especes' ? 'bg-[#2A2723] text-[#F7B733] shadow-sm' : 'text-[#A89F92]'
-                }`}
-              >
-                Espèces
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMethod('mobile_money');
-                  setModalError(null);
-                }}
-                className={`min-h-[42px] rounded-lg text-sm font-medium cursor-pointer ${
-                  method === 'mobile_money' ? 'bg-[#2A2723] text-[#F7B733] shadow-sm' : 'text-[#A89F92]'
-                }`}
-              >
-                Mobile Money
-              </button>
-            </div>
-
-            {method === 'especes' ? (
-              <div className="space-y-3">
-                <div className="space-y-1">
-                  <label htmlFor="tendered-input" className="text-xs font-semibold text-[#F7B733]">
-                    Montant remis ({payingOrder.currency})
-                  </label>
-                  <input
-                    id="tendered-input"
-                    type="text"
-                    inputMode="decimal"
-                    value={tenderedRaw}
-                    onChange={(e) => setTenderedRaw(e.target.value)}
-                    className="w-full min-h-[46px] px-3 rounded-xl border border-[#F7B733]/20 bg-[#121110] text-[#EFEAE2] font-mono-tabular text-lg font-bold focus:outline-none focus:border-[#F59B0A]"
-                  />
-                </div>
-                <div className="grid grid-cols-4 gap-2">
-                  {quickBills.map((b) => (
-                    <button
-                      key={b}
-                      type="button"
-                      onClick={() => setTenderedRaw(formatMinorInput(b, payingOrder.currency))}
-                      className="min-h-[38px] rounded-lg border border-[#F7B733]/16 text-xs font-mono-tabular hover:bg-[#22201D] cursor-pointer"
-                    >
-                      {b === payingOrder.totalMinor
-                        ? 'Exact'
-                        : payingOrder.currency === 'USD'
-                        ? `${b / 100} $`
-                        : `${b / 1000}k`}
-                    </button>
-                  ))}
-                </div>
-                <div className="rounded-xl bg-[#121110] border border-[#F7B733]/14 p-3 flex items-center justify-between gap-2">
-                  <span className="text-xs text-[#A89F92]">Monnaie à rendre</span>
-                  <div className="text-right">
-                    <div
-                      className={`font-mono-tabular font-bold text-lg ${
-                        changeDueMinor !== null && changeDueMinor >= 0
-                          ? 'text-[#86EFAC]'
-                          : 'text-[#FCA5A5]'
-                      }`}
-                    >
-                      {changeDueMinor === null
-                        ? '—'
-                        : changeDueMinor >= 0
-                        ? formatMoney(changeDueMinor, payingOrder.currency)
-                        : 'Montant insuffisant'}
+                lang="fr"
+                idPrefix="cashier-pay"
+                cashierMode
+                referenceRequired
+                expressSubtitle="Encaissement direct sur place / en espèces avec calcul de la monnaie"
+                expressContent={
+                  <div className="space-y-3 bg-[#121110] border border-white/[0.1] p-3.5 rounded-xl">
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="cashier-tendered"
+                        className="block text-xs font-medium text-[#C9C2B6]"
+                      >
+                        Montant reçu ({payingOrder.currency}) *
+                      </label>
+                      <input
+                        id="cashier-tendered"
+                        type="text"
+                        inputMode="decimal"
+                        value={tenderedRaw}
+                        onChange={(e) => {
+                          setModalError(null);
+                          setTenderedRaw(e.target.value);
+                        }}
+                        className="w-full min-h-[44px] px-3 border border-white/15 bg-[#0E0D0C] text-[#F5F2EC] font-mono-tabular font-semibold text-sm focus:outline-none focus:border-[#F59B0A]"
+                      />
                     </div>
-                    {changeDueMinor !== null &&
-                      changeDueMinor > 0 &&
-                      formatFcEquivalent(changeDueMinor, payingOrder.currency, rateFc) && (
-                        <div className="text-[11px] font-mono-tabular text-[#A89F92]">
-                          {formatFcEquivalent(changeDueMinor, payingOrder.currency, rateFc)}
-                        </div>
-                      )}
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setTenderedRaw(formatMinorInput(payingOrder.totalMinor, payingOrder.currency))
+                        }
+                        className="min-h-[34px] px-2.5 text-[11px] border border-white/15 text-[#D8D1C5] hover:border-[#F59B0A] hover:text-[#F59B0A] cursor-pointer"
+                      >
+                        Exact
+                      </button>
+                      {(payingOrder.currency === 'USD'
+                        ? [500, 1000, 2000, 5000, 10000]
+                        : [5000, 10000, 20000, 50000, 100000]
+                      ).map((presetMinor) => (
+                        <button
+                          key={presetMinor}
+                          type="button"
+                          onClick={() =>
+                            setTenderedRaw(formatMinorInput(presetMinor, payingOrder.currency))
+                          }
+                          className="min-h-[34px] px-2.5 text-[11px] font-mono-tabular border border-white/15 text-[#D8D1C5] hover:border-[#F59B0A] hover:text-[#F59B0A] cursor-pointer"
+                        >
+                          {formatMoney(presetMinor, payingOrder.currency)}
+                        </button>
+                      ))}
+                    </div>
+                    {changeDueMinor !== null && (
+                      <div className="flex items-center justify-between pt-2 border-t border-white/[0.08] text-xs">
+                        <span className="text-[#ABA295]">
+                          {changeDueMinor >= 0 ? 'Monnaie à rendre' : 'Manque'}
+                        </span>
+                        <span
+                          className={`font-mono-tabular font-semibold text-sm ${
+                            changeDueMinor >= 0 ? 'text-[#86EFAC]' : 'text-[#FCA5A5]'
+                          }`}
+                        >
+                          {formatMoney(Math.abs(changeDueMinor), payingOrder.currency)}
+                        </span>
+                      </div>
+                    )}
                   </div>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-xs text-[#A89F92] leading-relaxed">
-                  Vérifiez manuellement le SMS ou la notification de réception avant de valider. Aucun débit automatique n’est effectué.
-                </p>
-                <div className="space-y-1">
-                  <label htmlFor="mm-provider" className="text-xs font-semibold text-[#F7B733]">
-                    Opérateur
-                  </label>
-                  <select
-                    id="mm-provider"
-                    value={mobileProvider}
-                    onChange={(e) => setMobileProvider(e.target.value as MobileMoneyProvider)}
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-[#F7B733]/20 bg-[#121110] text-[#EFEAE2] text-sm focus:outline-none focus:border-[#F59B0A]"
-                  >
-                    {Object.entries(MOBILE_MONEY_LABELS).map(([key, label]) => (
-                      <option key={key} value={key}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="mm-ref" className="text-xs font-semibold text-[#F7B733]">
-                    Référence de transaction obligatoire *
-                  </label>
-                  <input
-                    id="mm-ref"
-                    type="text"
-                    value={mobileReference}
-                    onChange={(e) => setMobileReference(e.target.value)}
-                    placeholder="Ex. MP261229.1432.A9182"
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-[#F7B733]/20 bg-[#121110] text-[#EFEAE2] font-mono-tabular text-sm focus:outline-none focus:border-[#F59B0A]"
-                  />
-                </div>
-              </div>
-            )}
+                }
+              />
 
-            {modalError && (
-              <div
-                role="alert"
-                className="text-xs text-[#FECACA] bg-[#331819] border border-[#991B1B] rounded-xl p-2.5"
+              {modalError && (
+                <div
+                  role="alert"
+                  className="text-xs text-[#FECACA] bg-[#331819] border border-[#991B1B] p-3"
+                >
+                  {modalError}
+                </div>
+              )}
+            </div>
+
+            <div className="p-5 border-t border-white/[0.08] bg-[#0E0D0C]">
+              <button
+                type="button"
+                disabled={
+                  busy ||
+                  (paymentDetails.method === 'express' &&
+                    (changeDueMinor === null || changeDueMinor < 0)) ||
+                  (paymentDetails.method === 'mobile_money' &&
+                    paymentDetails.mobileReference.trim().length < 4) ||
+                  (paymentDetails.method === 'carte' &&
+                    extractCardLast4(paymentDetails.cardNumber).length < 4)
+                }
+                onClick={handleConfirmPay}
+                className="btn-gold w-full min-h-[48px] text-[11px] uppercase tracking-[0.18em] font-semibold disabled:opacity-50 cursor-pointer"
               >
-                {modalError}
-              </div>
-            )}
-
-            <button
-              type="button"
-              disabled={
-                busy ||
-                (method === 'especes' && (changeDueMinor === null || changeDueMinor < 0)) ||
-                (method === 'mobile_money' && mobileReference.trim().length < 4)
-              }
-              onClick={handleConfirmPay}
-              className="w-full min-h-[48px] rounded-xl text-[#121110] text-sm font-semibold disabled:opacity-50 cursor-pointer"
-              style={{ backgroundColor: accent }}
-            >
-              {busy ? 'Validation…' : 'Confirmer l’encaissement & afficher le reçu'}
-            </button>
+                {busy ? 'Validation…' : 'Confirmer l’encaissement & afficher le reçu'}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1035,11 +1135,28 @@ export function CashierView({
                 <span className="font-mono-tabular font-semibold">{todayStats.cancelledCount}</span>
               </div>
               <div className="flex justify-between border-t border-[#F7B733]/10 pt-1.5">
-                <span className="text-[#A89F92]">Espèces attendues</span>
+                <span className="text-[#A89F92]">Express (espèces attendues)</span>
                 <span className="font-mono-tabular font-semibold">
                   {formatMoney(todayStats.cash, restaurant.currency)}
                 </span>
               </div>
+              <div className="flex justify-between">
+                <span className="text-[#A89F92]">Carte bancaire</span>
+                <span className="font-mono-tabular font-semibold">
+                  {formatMoney(todayStats.card, restaurant.currency)}
+                </span>
+              </div>
+              {(Object.entries(CARD_BRAND_LABELS) as [CardBrand, string][]).map(
+                ([key, label]) =>
+                  todayStats.cardByBrand[key] > 0 ? (
+                    <div key={key} className="flex justify-between text-xs pl-3 text-[#A89F92]">
+                      <span>{label}</span>
+                      <span className="font-mono-tabular">
+                        {formatMoney(todayStats.cardByBrand[key], restaurant.currency)}
+                      </span>
+                    </div>
+                  ) : null
+              )}
               <div className="flex justify-between">
                 <span className="text-[#A89F92]">Mobile Money vérifié</span>
                 <span className="font-mono-tabular font-semibold">
@@ -1066,7 +1183,7 @@ export function CashierView({
             </div>
             <div className="space-y-1">
               <label htmlFor="cash-declared" className="text-xs font-semibold text-[#F7B733]">
-                Espèces comptées dans le tiroir ({restaurant.currency})
+                Express / espèces comptées dans le tiroir ({restaurant.currency})
               </label>
               <input
                 id="cash-declared"
@@ -1123,7 +1240,11 @@ export function CashierView({
         <ReceiptModal
           order={receiptOrder}
           restaurant={restaurant}
-          onClose={() => setReceiptOrder(null)}
+          autoPrint={receiptAutoPrint}
+          onClose={() => {
+            setReceiptOrder(null);
+            setReceiptAutoPrint(false);
+          }}
         />
       )}
     </div>

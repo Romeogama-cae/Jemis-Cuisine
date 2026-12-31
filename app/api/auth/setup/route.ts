@@ -1,9 +1,10 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createSession, generateStaffUsername, hashPassword } from '@/lib/server/auth';
+import { createSession, hashPassword } from '@/lib/server/auth';
 import { publishEvent } from '@/lib/server/realtime';
 import { getStore, persistStore, sanitizeUser } from '@/lib/server/store';
+import { collectAllIdentifiers, generateStaffMatricule } from '@/lib/server/identifiers';
 
 const setupSchema = z
   .object({
@@ -54,9 +55,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const usedIds = collectAllIdentifiers(store);
+    const matricule = generateStaffMatricule(role, usedIds);
     const resolvedUsername = username
       ? username.toLowerCase()
-      : generateStaffUsername(role, store.staffUsers);
+      : matricule.toLowerCase();
     if (store.staffUsers.some((u) => u.username.toLowerCase() === resolvedUsername)) {
       return NextResponse.json({ error: 'Cet identifiant existe déjà.' }, { status: 409 });
     }
@@ -73,6 +76,7 @@ export async function POST(req: NextRequest) {
 
     const newUser = {
       id: crypto.randomUUID(),
+      matricule,
       username: resolvedUsername,
       email: cleanEmail,
       phone: cleanPhone,

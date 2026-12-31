@@ -7,14 +7,16 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   CalendarCheck,
   Check,
+  Copy,
+  Download,
   Eye,
   EyeOff,
-  FileText,
   Globe,
   LogOut,
   MessageCircle,
   Package,
   Phone,
+  Printer,
   QrCode,
   RefreshCw,
   Settings,
@@ -27,11 +29,15 @@ import { useLanguage } from '@/components/LanguageContext';
 import { EDITORIAL_EASE } from '@/components/MotionPrimitives';
 import { ReceiptModal } from '@/components/ReceiptModal';
 import { ReservationVoucherModal } from '@/components/ReservationVoucherModal';
+import { PhoneInput } from '@/components/PhoneInput';
 import { ORDER_STATUS_I18N, RESERVATION_STATUS_I18N } from '@/lib/i18n';
+import { downloadReceiptPdf } from '@/lib/pdf-export';
 import {
+  CARD_BRAND_LABELS,
   formatDateTimeFr,
   formatMoney,
   formatOrderDestination,
+  MOBILE_MONEY_LABELS,
   type Order,
   type OrderStatus,
   type ReservationRequest,
@@ -103,13 +109,16 @@ function OrderHistoryCard({
   restaurant,
   lang,
   onViewInvoice,
+  onPrintInvoice,
 }: {
   order: Order;
   restaurant: RestaurantConfig;
   lang: SiteLanguage;
   onViewInvoice: (order: Order) => void;
+  onPrintInvoice: (order: Order) => void;
 }) {
   const { t } = useLanguage();
+  const [pdfBusy, setPdfBusy] = useState(false);
   const statusLabel = ORDER_STATUS_I18N[lang][order.status];
   const stepIndex = getOrderStepIndex(order.status);
   const fcEq = formatEquivalentFc(order.totalMinor, restaurant);
@@ -248,17 +257,55 @@ function OrderHistoryCard({
       <div className="flex items-center justify-between gap-3 border-t border-white/5 pt-2.5">
         <div className="space-y-1">
           <span className="block text-[11px] uppercase tracking-[0.14em] text-[#A8A095]">
-            {order.paymentMethod === 'mobile_money' ? t.order.mobileMoney : t.order.cash}
+            {order.paymentMethod === 'carte'
+              ? `${lang === 'en' ? 'Bank card' : 'Carte bancaire'}${
+                  order.paymentCardBrand ? ` · ${CARD_BRAND_LABELS[order.paymentCardBrand]}` : ''
+                }${order.paymentCardLast4 ? ` •••• ${order.paymentCardLast4}` : ''}`
+              : order.paymentMethod === 'mobile_money'
+                ? `${t.order.mobileMoney}${
+                    order.paymentMobileProvider
+                      ? ` · ${MOBILE_MONEY_LABELS[order.paymentMobileProvider]}`
+                      : ''
+                  }`
+                : lang === 'en'
+                  ? 'Express (on-site)'
+                  : 'Express (sur place)'}
           </span>
           {order.status === 'payee' && (
-            <button
-              type="button"
-              onClick={() => onViewInvoice(order)}
-              className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.12em] text-[#F7B733] hover:underline cursor-pointer"
-            >
-              <FileText className="w-3.5 h-3.5" />
-              {t.profile.viewInvoice}
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <button
+                type="button"
+                onClick={() => onViewInvoice(order)}
+                className="inline-flex items-center gap-1 px-2 py-1 border border-white/[0.14] text-[10px] uppercase tracking-[0.1em] text-[#F4EFE6] hover:border-white/35 cursor-pointer"
+              >
+                <Eye className="w-3 h-3" />
+                {lang === 'en' ? 'View' : 'Voir'}
+              </button>
+              <button
+                type="button"
+                disabled={pdfBusy}
+                onClick={async () => {
+                  setPdfBusy(true);
+                  try {
+                    await downloadReceiptPdf(order, restaurant, lang);
+                  } finally {
+                    setPdfBusy(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1 px-2 py-1 border border-[#F59B0A]/45 text-[10px] uppercase tracking-[0.1em] text-[#F7B733] hover:bg-[#F59B0A]/10 cursor-pointer disabled:opacity-50"
+              >
+                <Download className="w-3 h-3" />
+                {pdfBusy ? '…' : 'PDF'}
+              </button>
+              <button
+                type="button"
+                onClick={() => onPrintInvoice(order)}
+                className="inline-flex items-center gap-1 px-2 py-1 border border-white/[0.14] text-[10px] uppercase tracking-[0.1em] text-[#F4EFE6] hover:border-white/35 cursor-pointer"
+              >
+                <Printer className="w-3 h-3" />
+                {lang === 'en' ? 'Print' : 'Imprimer'}
+              </button>
+            </div>
           )}
         </div>
         <div className="text-right">
@@ -401,6 +448,8 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
   const [authError, setAuthError] = useState<string | null>(null);
   const [prevModalKey, setPrevModalKey] = useState('');
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<Order | null>(null);
+  const [invoiceAutoPrint, setInvoiceAutoPrint] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [selectedVoucherResv, setSelectedVoucherResv] = useState<ReservationRequest | null>(null);
 
   const modalKey = `${authModalOpen}:${authModalMode}`;
@@ -756,7 +805,7 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                       className="w-full h-10 px-3 bg-[#1A1917] border border-white/15 focus:border-[#F7B733] outline-none text-sm text-[#F5F2EC]"
                     />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-3">
                     <div className="space-y-1">
                       <label className="block text-[11px] uppercase tracking-[0.14em] text-[#C9C2B6]">
                         {t.auth.email}
@@ -767,21 +816,22 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                         autoComplete="email"
                         value={regEmail}
                         onChange={(e) => setRegEmail(e.target.value)}
-                        className="w-full h-10 px-3 bg-[#1A1917] border border-white/15 focus:border-[#F7B733] outline-none text-sm text-[#F5F2EC]"
+                        className="w-full h-11 px-3 bg-[#1A1917] border border-white/15 focus:border-[#F7B733] outline-none text-sm text-[#F5F2EC]"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="block text-[11px] uppercase tracking-[0.14em] text-[#C9C2B6]">
+                      <label
+                        htmlFor="reg-phone"
+                        className="block text-[11px] uppercase tracking-[0.14em] text-[#C9C2B6]"
+                      >
                         {t.auth.phone}
                       </label>
-                      <input
-                        type="tel"
-                        required
-                        minLength={6}
+                      <PhoneInput
+                        id="reg-phone"
                         value={regPhone}
-                        onChange={(e) => setRegPhone(e.target.value)}
-                        placeholder="+243 ..."
-                        className="w-full h-10 px-3 bg-[#1A1917] border border-white/15 focus:border-[#F7B733] outline-none text-sm text-[#F5F2EC]"
+                        onChange={setRegPhone}
+                        lang={lang}
+                        required
                       />
                     </div>
                   </div>
@@ -889,10 +939,34 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                       {customer.fullName}
                     </h2>
                     <p className="text-xs text-[#A8A095] truncate">{customer.email}</p>
-                    <p className="text-[10px] uppercase tracking-[0.12em] text-[#F7B733] mt-0.5">
-                      {orders.length} {t.profile.orderCount} · {reservations.length}{' '}
-                      {t.profile.reservationCount}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                      {customer.customerCode && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(customer.customerCode || '');
+                              setCopiedCode(true);
+                              setTimeout(() => setCopiedCode(false), 1600);
+                            } catch {
+                              // Clipboard indisponible
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 font-mono-tabular text-[10px] text-[#F7B733] hover:underline cursor-pointer"
+                        >
+                          {customer.customerCode}
+                          {copiedCode ? (
+                            <Check className="w-3 h-3 text-[#86EFAC]" />
+                          ) : (
+                            <Copy className="w-3 h-3 opacity-70" />
+                          )}
+                        </button>
+                      )}
+                      <span className="text-[10px] uppercase tracking-[0.12em] text-[#ABA295]">
+                        {orders.length} {t.profile.orderCount} · {reservations.length}{' '}
+                        {t.profile.reservationCount}
+                      </span>
+                    </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -979,7 +1053,14 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                                   order={order}
                                   restaurant={restaurant}
                                   lang={lang}
-                                  onViewInvoice={setSelectedInvoiceOrder}
+                                  onViewInvoice={(ord) => {
+                                    setInvoiceAutoPrint(false);
+                                    setSelectedInvoiceOrder(ord);
+                                  }}
+                                  onPrintInvoice={(ord) => {
+                                    setInvoiceAutoPrint(true);
+                                    setSelectedInvoiceOrder(ord);
+                                  }}
                                 />
                               ))}
                             </div>
@@ -997,7 +1078,14 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                                   order={order}
                                   restaurant={restaurant}
                                   lang={lang}
-                                  onViewInvoice={setSelectedInvoiceOrder}
+                                  onViewInvoice={(ord) => {
+                                    setInvoiceAutoPrint(false);
+                                    setSelectedInvoiceOrder(ord);
+                                  }}
+                                  onPrintInvoice={(ord) => {
+                                    setInvoiceAutoPrint(true);
+                                    setSelectedInvoiceOrder(ord);
+                                  }}
                                 />
                               ))}
                             </div>
@@ -1037,6 +1125,27 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                                 {resv.date} · {resv.time} · {resv.partySize} {t.profile.partyOf}
                               </div>
                               <div className="text-xs text-[#A8A095]">{resv.zone}</div>
+                              <div className="text-[11px] text-[#C9C2B6] mt-0.5">
+                                {resv.paymentChoice === 'carte'
+                                  ? `${lang === 'en' ? 'Bank card' : 'Carte bancaire'}${
+                                      resv.paymentCardBrand
+                                        ? ` · ${CARD_BRAND_LABELS[resv.paymentCardBrand]}`
+                                        : ''
+                                    }${resv.paymentCardLast4 ? ` •••• ${resv.paymentCardLast4}` : ''}`
+                                  : resv.paymentChoice === 'mobile_money'
+                                    ? `Mobile Money${
+                                        resv.paymentMobileProvider
+                                          ? ` · ${MOBILE_MONEY_LABELS[resv.paymentMobileProvider]}`
+                                          : ''
+                                      }`
+                                    : resv.paymentChoice === 'en_ligne'
+                                      ? lang === 'en'
+                                        ? 'Online payment'
+                                        : 'Paiement en ligne'
+                                      : lang === 'en'
+                                        ? 'Express payment (on-site)'
+                                        : 'Paiement express (sur place)'}
+                              </div>
                             </div>
                             <span
                               className={`text-[10px] uppercase tracking-[0.12em] px-2 py-1 border ${
@@ -1181,16 +1290,18 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
                       </div>
 
                       <div className="space-y-1.5">
-                        <label className="block text-[11px] uppercase tracking-[0.12em] text-[#C9C2B6]">
+                        <label
+                          htmlFor="edit-phone"
+                          className="block text-[11px] uppercase tracking-[0.12em] text-[#C9C2B6]"
+                        >
                           {t.profile.phone}
                         </label>
-                        <input
-                          type="tel"
-                          required
-                          minLength={6}
+                        <PhoneInput
+                          id="edit-phone"
                           value={editPhone}
-                          onChange={(e) => setEditPhone(e.target.value)}
-                          className="w-full h-10 px-3 bg-[#1A1917] border border-white/15 focus:border-[#F7B733] outline-none text-sm text-[#F5F2EC]"
+                          onChange={setEditPhone}
+                          lang={lang}
+                          required
                         />
                       </div>
 
@@ -1271,7 +1382,11 @@ export function CustomerAuthOverlays({ restaurant }: { restaurant: RestaurantCon
           restaurant={restaurant}
           lang={lang}
           title={t.profile.viewInvoice}
-          onClose={() => setSelectedInvoiceOrder(null)}
+          autoPrint={invoiceAutoPrint}
+          onClose={() => {
+            setSelectedInvoiceOrder(null);
+            setInvoiceAutoPrint(false);
+          }}
         />
       )}
 

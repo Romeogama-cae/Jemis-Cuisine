@@ -1,9 +1,10 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { generateStaffUsername, hashPassword, requireRoles } from '@/lib/server/auth';
+import { hashPassword, requireRoles } from '@/lib/server/auth';
 import { publishEvent } from '@/lib/server/realtime';
 import { getStore, persistStore, sanitizeUser } from '@/lib/server/store';
+import { collectAllIdentifiers, generateStaffMatricule } from '@/lib/server/identifiers';
 
 export const dynamic = 'force-dynamic';
 
@@ -80,9 +81,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Cette adresse e-mail est déjà utilisée.' }, { status: 409 });
     }
 
+    const usedIds = collectAllIdentifiers(store);
+    const matricule = generateStaffMatricule(parsed.data.role, usedIds);
     const cleanUsername = parsed.data.username
       ? parsed.data.username.toLowerCase()
-      : generateStaffUsername(parsed.data.role, store.staffUsers);
+      : matricule.toLowerCase();
     if (store.staffUsers.some((u) => u.username.toLowerCase() === cleanUsername)) {
       return NextResponse.json({ error: 'Cet identifiant existe déjà.' }, { status: 409 });
     }
@@ -90,6 +93,7 @@ export async function POST(req: NextRequest) {
     const { hash, salt } = hashPassword(parsed.data.password);
     const user = {
       id: crypto.randomUUID(),
+      matricule,
       username: cleanUsername,
       email: cleanEmail,
       phone: (parsed.data.phone || '').trim() || null,

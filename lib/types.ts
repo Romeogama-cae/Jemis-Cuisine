@@ -3,9 +3,10 @@ export type CurrencyCode = 'FC' | 'USD';
 export type SiteLanguage = 'fr' | 'en';
 export type FulfillmentType = 'sur_place' | 'a_emporter' | 'livraison';
 export type DeliveryStatus = 'en_attente_livreur' | 'en_cours' | 'livree';
-export type PaymentMethod = 'especes' | 'mobile_money';
+export type PaymentMethod = 'mobile_money' | 'carte' | 'especes';
 export type MobileMoneyProvider = 'mpesa' | 'airtel_money' | 'orange_money' | 'afrimoney';
-export type ReservationPaymentChoice = 'express' | 'en_ligne' | 'mobile_money';
+export type CardBrand = 'visa' | 'mastercard' | 'amex' | 'unionpay';
+export type ReservationPaymentChoice = 'mobile_money' | 'carte' | 'express' | 'en_ligne';
 export type ReservationVoucherType = 'bon_paiement' | 'bon_confirmation';
 
 export type OrderStatus =
@@ -76,6 +77,7 @@ export type StaffApprovalStatus = 'pending' | 'approved' | 'rejected';
 
 export interface PublicStaffUser {
   id: string;
+  matricule?: string;
   username: string;
   email?: string | null;
   phone?: string | null;
@@ -88,6 +90,7 @@ export interface PublicStaffUser {
 
 export interface PublicCustomerUser {
   id: string;
+  customerCode?: string;
   fullName: string;
   email: string;
   phone: string;
@@ -113,7 +116,11 @@ export interface PaymentRecord {
   amountTenderedMinor: number | null;
   changeDueMinor: number | null;
   mobileProvider: MobileMoneyProvider | null;
+  mobilePhone?: string | null;
   mobileReference: string | null;
+  cardBrand?: CardBrand | null;
+  cardLast4?: string | null;
+  cardHolder?: string | null;
   cashierId: string;
   cashierName: string;
   paidAt: string;
@@ -147,6 +154,12 @@ export interface Order {
   customerId?: string | null;
   deliveryAddress?: string | null;
   paymentMethod: PaymentMethod;
+  paymentMobileProvider?: MobileMoneyProvider | null;
+  paymentMobilePhone?: string | null;
+  paymentMobileReference?: string | null;
+  paymentCardBrand?: CardBrand | null;
+  paymentCardLast4?: string | null;
+  paymentCardHolder?: string | null;
   status: OrderStatus;
   items: OrderItem[];
   totalMinor: number;
@@ -191,6 +204,8 @@ export interface DailyClosing {
   cashVarianceMinor: number;
   mobileMoneyByProvider: Record<MobileMoneyProvider, number>;
   mobileMoneyTotalMinor: number;
+  cardTotalMinor?: number;
+  cardByBrand?: Record<CardBrand, number>;
   totalNetMinor: number;
   currency: CurrencyCode;
   notes: string;
@@ -208,6 +223,8 @@ export interface ManagerReport {
   refusedCount: number;
   cancelledCount: number;
   cashTotalMinor: number;
+  cardTotalMinor?: number;
+  cardByBrand?: Record<CardBrand, number>;
   mobileMoneyTotalMinor: number;
   mobileMoneyByProvider: Record<MobileMoneyProvider, number>;
   avgPrepMinutes: number | null;
@@ -234,6 +251,12 @@ export interface ReservationRequest {
   zone: string;
   notes: string;
   paymentChoice?: ReservationPaymentChoice;
+  paymentMobileProvider?: MobileMoneyProvider | null;
+  paymentMobilePhone?: string | null;
+  paymentMobileReference?: string | null;
+  paymentCardBrand?: CardBrand | null;
+  paymentCardLast4?: string | null;
+  paymentCardHolder?: string | null;
   voucherCode?: string | null;
   voucherType?: ReservationVoucherType | null;
   voucherGeneratedAt?: string | null;
@@ -323,9 +346,10 @@ export const DELIVERY_STATUS_LABELS: Record<DeliveryStatus, string> = {
 };
 
 export const RESERVATION_PAYMENT_LABELS: Record<ReservationPaymentChoice, string> = {
+  mobile_money: 'Mobile Money',
+  carte: 'Carte bancaire',
   express: 'Paiement express (sur place)',
   en_ligne: 'Paiement en ligne',
-  mobile_money: 'Mobile Money',
 };
 
 export const STATUS_LABELS: Record<OrderStatus, string> = {
@@ -343,6 +367,13 @@ export const MOBILE_MONEY_LABELS: Record<MobileMoneyProvider, string> = {
   airtel_money: 'Airtel Money',
   orange_money: 'Orange Money',
   afrimoney: 'Afrimoney',
+};
+
+export const CARD_BRAND_LABELS: Record<CardBrand, string> = {
+  visa: 'Visa',
+  mastercard: 'Mastercard',
+  amex: 'American Express',
+  unionpay: 'UnionPay',
 };
 
 export const ACCENT_PRESETS = [

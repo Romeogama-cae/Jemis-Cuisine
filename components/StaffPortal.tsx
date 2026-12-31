@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ChefHat,
   ClipboardCheck,
@@ -12,6 +13,7 @@ import {
   RefreshCw,
   Truck,
 } from 'lucide-react';
+import { EDITORIAL_EASE } from '@/components/MotionPrimitives';
 import type {
   BootstrapPayload,
   DailyClosing,
@@ -28,6 +30,7 @@ import { KitchenView } from '@/components/KitchenView';
 import { CashierView } from '@/components/CashierView';
 import { ManagerView } from '@/components/ManagerView';
 import { DriverView } from '@/components/DriverView';
+import { PhoneInput } from '@/components/PhoneInput';
 
 const ALL_ROLES: StaffRole[] = ['serveur', 'cuisine', 'caisse', 'livreur', 'gerant'];
 
@@ -91,7 +94,7 @@ export function StaffPortal({
   const [setupBusy, setSetupBusy] = useState(false);
   const [createdIdentifier, setCreatedIdentifier] = useState<string | null>(null);
   const [pendingRegistration, setPendingRegistration] = useState<{
-    username: string;
+    matricule: string;
     fullName: string;
     role: StaffRole;
   } | null>(null);
@@ -231,7 +234,8 @@ export function StaffPortal({
             } else if (
               payload.type === 'staff_updated' ||
               payload.type === 'reviews_updated' ||
-              payload.type === 'reservations_updated'
+              payload.type === 'reservations_updated' ||
+              payload.type === 'inquiries_updated'
             ) {
               setStaffRefreshKey((k) => k + 1);
             }
@@ -301,12 +305,13 @@ export function StaffPortal({
       }
 
       if (json.pendingApproval) {
+        const assignedMatricule = json.user.matricule || json.user.username.toUpperCase();
         setPendingRegistration({
-          username: json.user.username,
+          matricule: assignedMatricule,
           fullName: json.user.fullName,
           role: json.user.role,
         });
-        setLoginUsername(json.user.username);
+        setLoginUsername(assignedMatricule);
         setSetupName('');
         setSetupEmail('');
         setSetupPhone('');
@@ -318,7 +323,7 @@ export function StaffPortal({
 
       setSession(json.token, json.user);
       setActiveView(json.user.role);
-      setCreatedIdentifier(json.user.username);
+      setCreatedIdentifier(json.user.matricule || json.user.username.toUpperCase());
       setSetupPassword('');
       setSetupConfirmPassword('');
       await loadBootstrap();
@@ -433,22 +438,19 @@ export function StaffPortal({
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-[#ABA295]">
-                    <RoleIcon className="w-3.5 h-3.5 text-[#F59B0A]" />
-                    <span className="font-mono-tabular">{ROLE_META[targetRole].path}</span>
+                  <div className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-[#F59B0A]">
+                    <RoleIcon className="w-3.5 h-3.5" />
+                    <span>{ROLE_LABELS[targetRole]}</span>
                   </div>
                   <h1 className="font-display font-medium text-3xl text-[#F4EFE6]">
-                    Se connecter
+                    Connexion équipe
                   </h1>
-                  <p className="text-xs text-[#ABA295] leading-relaxed">
-                    {ROLE_META[targetRole].description}
-                  </p>
                 </div>
 
                 <form onSubmit={handleLogin} className="space-y-4">
                   <div className="space-y-1">
                     <label htmlFor="login-user" className="text-xs font-semibold text-[#F7B733]">
-                      Identifiant
+                      Numéro matricule ou e-mail
                     </label>
                     <input
                       id="login-user"
@@ -457,8 +459,8 @@ export function StaffPortal({
                       autoComplete="username"
                       value={loginUsername}
                       onChange={(e) => setLoginUsername(e.target.value)}
-                      placeholder="Ex. ger-001"
-                      className="w-full min-h-[44px] px-3 rounded-xl border border-[#F7B733]/18 bg-[#121110] text-[#EFEAE2] text-sm"
+                      placeholder="Ex. MAT-GER-7K3M9Q"
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-[#F7B733]/18 bg-[#121110] text-[#EFEAE2] text-sm font-mono-tabular"
                     />
                   </div>
                   <div className="space-y-1">
@@ -519,14 +521,14 @@ export function StaffPortal({
                 </div>
 
                 <div className="bg-[#121110] border border-[#F7B733]/25 rounded-xl p-4 space-y-1">
-                  <div className="text-xs text-[#A89F92]">Votre identifiant de connexion</div>
-                  <div className="font-mono-tabular text-xl font-bold text-[#F7B733]">
-                    {pendingRegistration.username}
+                  <div className="text-xs text-[#A89F92]">Votre numéro matricule unique</div>
+                  <div className="font-mono-tabular text-xl font-bold tracking-wider text-[#F7B733]">
+                    {pendingRegistration.matricule}
                   </div>
                 </div>
 
                 <p className="text-xs text-[#FCD34D] leading-relaxed">
-                  Une fois approuvé par le gérant, vous pourrez vous connecter avec cet identifiant et votre mot de passe.
+                  Conservez ce matricule : dès validation par le gérant, utilisez-le avec votre mot de passe.
                 </p>
 
                 <button
@@ -602,14 +604,11 @@ export function StaffPortal({
                     <label htmlFor="setup-phone" className="text-xs font-semibold text-[#F7B733]">
                       Téléphone {setupRole === 'livreur' ? '(recommandé pour contacter les clients)' : '(optionnel)'}
                     </label>
-                    <input
+                    <PhoneInput
                       id="setup-phone"
-                      type="tel"
-                      autoComplete="tel"
                       value={setupPhone}
-                      onChange={(e) => setSetupPhone(e.target.value)}
-                      placeholder="Ex. +243 81 000 0000"
-                      className="w-full min-h-[44px] px-3 rounded-xl border border-[#F7B733]/18 bg-[#121110] text-[#EFEAE2] text-sm"
+                      onChange={setSetupPhone}
+                      lang="fr"
                     />
                   </div>
                   <div className="space-y-1">
@@ -792,9 +791,12 @@ export function StaffPortal({
           </nav>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <span className="hidden sm:inline text-xs text-[#ABA295] mr-1">
-              {user.fullName}
-            </span>
+            <div className="hidden sm:flex flex-col items-end leading-tight mr-1">
+              <span className="text-xs text-[#F4EFE6] font-medium">{user.fullName}</span>
+              <span className="font-mono-tabular text-[10px] text-[#ABA295]">
+                {user.matricule || user.username.toUpperCase()}
+              </span>
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -854,10 +856,16 @@ export function StaffPortal({
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
         {createdIdentifier && (
-          <div className="bg-[#182920] border border-[#2F7D57]/60 text-[#D1FAE5] rounded-2xl px-4 py-3 flex items-center justify-between gap-4 text-sm">
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-[#182920] border border-[#2F7D57]/60 text-[#D1FAE5] rounded-2xl px-4 py-3 flex items-center justify-between gap-4 text-sm"
+          >
             <span>
-              Compte créé. Votre identifiant de connexion est{' '}
-              <strong className="font-mono-tabular text-white">{createdIdentifier}</strong>.
+              Compte créé. Votre numéro matricule unique est{' '}
+              <strong className="font-mono-tabular tracking-wider text-white">
+                {createdIdentifier}
+              </strong>.
             </span>
             <button
               type="button"
@@ -866,51 +874,65 @@ export function StaffPortal({
             >
               Fermer
             </button>
-          </div>
+          </motion.div>
         )}
-        {effectiveView === 'serveur' && (
-          <WaiterView
-            restaurant={restaurant}
-            orders={orders}
-            categories={bootstrap.categories}
-            menuItems={bootstrap.menuItems}
-            tables={bootstrap.tables}
-            liveRefreshKey={staffRefreshKey}
-            onRefresh={loadStaffData}
-          />
-        )}
-        {effectiveView === 'cuisine' && (
-          <KitchenView orders={orders} onRefresh={loadStaffData} />
-        )}
-        {effectiveView === 'caisse' && (
-          <CashierView
-            restaurant={restaurant}
-            orders={orders}
-            closings={closings}
-            onRefresh={loadStaffData}
-          />
-        )}
-        {effectiveView === 'livreur' && token && (
-          <DriverView
-            token={token}
-            currentUser={user}
-            restaurant={restaurant}
-            orders={orders}
-            onRefresh={loadStaffData}
-            onNotify={() => {
-              // Géré localement dans DriverView
-            }}
-          />
-        )}
-        {effectiveView === 'gerant' && (
-          <ManagerView
-            restaurant={restaurant}
-            orders={orders}
-            closings={closings}
-            liveRefreshKey={staffRefreshKey}
-            onOpenRole={lockedRole ? undefined : (role) => setActiveView(role)}
-          />
-        )}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={effectiveView}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.22, ease: EDITORIAL_EASE }}
+          >
+            {effectiveView === 'serveur' && (
+              <WaiterView
+                restaurant={restaurant}
+                orders={orders}
+                categories={bootstrap.categories}
+                menuItems={bootstrap.menuItems}
+                tables={bootstrap.tables}
+                liveRefreshKey={staffRefreshKey}
+                onRefresh={loadStaffData}
+              />
+            )}
+            {effectiveView === 'cuisine' && (
+              <KitchenView orders={orders} onRefresh={loadStaffData} />
+            )}
+            {effectiveView === 'caisse' && (
+              <CashierView
+                restaurant={restaurant}
+                orders={orders}
+                closings={closings}
+                onRefresh={loadStaffData}
+              />
+            )}
+            {effectiveView === 'livreur' && token && (
+              <DriverView
+                token={token}
+                currentUser={user}
+                restaurant={restaurant}
+                orders={orders}
+                onRefresh={loadStaffData}
+                onNotify={() => {
+                  // Géré localement dans DriverView
+                }}
+              />
+            )}
+            {effectiveView === 'gerant' && (
+              <ManagerView
+                restaurant={restaurant}
+                orders={orders}
+                closings={closings}
+                categories={bootstrap.categories}
+                menuItems={bootstrap.menuItems}
+                tables={bootstrap.tables}
+                liveRefreshKey={staffRefreshKey}
+                onBootstrapRefresh={loadBootstrap}
+                onOpenRole={lockedRole ? undefined : (role) => setActiveView(role)}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
       </main>
     </div>
   );

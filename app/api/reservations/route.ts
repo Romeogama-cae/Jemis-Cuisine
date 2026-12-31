@@ -14,7 +14,13 @@ const reservationSchema = z.object({
   partySize: z.number().int().min(1).max(30),
   zone: z.string().trim().max(40).optional(),
   notes: z.string().trim().max(400).optional(),
-  paymentChoice: z.enum(['express', 'en_ligne', 'mobile_money']).optional(),
+  paymentChoice: z.enum(['mobile_money', 'carte', 'express', 'en_ligne']).optional(),
+  paymentMobileProvider: z.enum(['mpesa', 'airtel_money', 'orange_money', 'afrimoney']).optional().nullable(),
+  paymentMobilePhone: z.string().trim().max(30).optional().nullable(),
+  paymentMobileReference: z.string().trim().max(64).optional().nullable(),
+  paymentCardBrand: z.enum(['visa', 'mastercard', 'amex', 'unionpay']).optional().nullable(),
+  paymentCardLast4: z.string().trim().regex(/^\d{4}$/).optional().nullable(),
+  paymentCardHolder: z.string().trim().max(80).optional().nullable(),
 });
 
 export async function POST(req: NextRequest) {

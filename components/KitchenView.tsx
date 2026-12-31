@@ -101,18 +101,10 @@ export function KitchenView({ orders, onRefresh }: KitchenViewProps) {
 
   return (
     <div className="space-y-6 text-[#F4EFE6]">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
-        <div>
-          <p className="text-[10px] uppercase tracking-[0.26em] text-[#F59B0A] mb-1">
-            Passe & préparation
-          </p>
-          <h1 className="font-display font-medium text-3xl text-[#F4EFE6]">
-            Écran cuisine
-          </h1>
-          <p className="text-sm text-[#ABA295] mt-1">
-            Relié en direct au service en salle et à la caisse · Ordre d’arrivée strict (FIFO)
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
+        <h1 className="font-display font-medium text-2xl sm:text-3xl text-[#F4EFE6]">
+          Écran cuisine
+        </h1>
 
         <div className="flex items-center gap-2">
           <button

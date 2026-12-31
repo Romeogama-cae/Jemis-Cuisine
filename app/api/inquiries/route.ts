@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createCustomerInquiry } from '@/lib/server/store';
+import { publishEvent } from '@/lib/server/realtime';
 
 const inquirySchema = z.object({
   idempotencyKey: z.string().trim().min(8).max(120),
@@ -42,6 +43,10 @@ export async function POST(req: NextRequest) {
       guests: parsed.data.guests ?? null,
       message: parsed.data.message,
     });
+
+    if (!result.duplicate) {
+      publishEvent({ type: 'inquiries_updated' });
+    }
 
     return NextResponse.json(
       { inquiry: result.inquiry, duplicate: result.duplicate },

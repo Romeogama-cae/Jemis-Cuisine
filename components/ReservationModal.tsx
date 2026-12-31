@@ -2,11 +2,19 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Calendar, CheckCircle2, Clock, CreditCard, Mail, Smartphone, Users, Wallet, X } from 'lucide-react';
-import type { DiningTable, ReservationPaymentChoice, ReservationRequest } from '@/lib/types';
+import { Calendar, CheckCircle2, Clock, Mail, Users, X } from 'lucide-react';
+import type { DiningTable, ReservationRequest } from '@/lib/types';
 import { useCustomerAuth } from '@/components/CustomerAuthContext';
 import { useLanguage } from '@/components/LanguageContext';
 import { EDITORIAL_EASE } from '@/components/MotionPrimitives';
+import { PhoneInput } from '@/components/PhoneInput';
+import {
+  createInitialPaymentDetails,
+  extractCardLast4,
+  PaymentSelector,
+  validatePaymentDetails,
+  type PaymentDetailsValue,
+} from '@/components/PaymentSelector';
 
 interface ReservationModalProps {
   open: boolean;
@@ -54,7 +62,7 @@ export function ReservationFormFields({
 
   const { customer, isAuthenticated, openAuthModal, customerAuthFetch, refreshCustomerData } =
     useCustomerAuth();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [customerName, setCustomerName] = useState(customer?.fullName || '');
   const [customerPhone, setCustomerPhone] = useState(customer?.phone || '');
   const [customerEmail, setCustomerEmail] = useState(customer?.email || '');
@@ -62,7 +70,9 @@ export function ReservationFormFields({
   const [time, setTime] = useState(() => initialTime || '19:30');
   const [partySize, setPartySize] = useState(() => initialPartySize || 2);
   const [zone, setZone] = useState(zones[0] || 'Salle principale');
-  const [paymentChoice, setPaymentChoice] = useState<ReservationPaymentChoice>('express');
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsValue>(() =>
+    createInitialPaymentDetails(customer?.phone || '', customer?.fullName || '', 'express')
+  );
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +85,11 @@ export function ReservationFormFields({
     if (!customerName.trim()) setCustomerName(customer.fullName);
     if (!customerPhone.trim()) setCustomerPhone(customer.phone);
     if (!customerEmail.trim()) setCustomerEmail(customer.email);
+    setPaymentDetails((prev) => ({
+      ...prev,
+      mobilePhone: prev.mobilePhone.trim() ? prev.mobilePhone : customer.phone,
+      cardHolder: prev.cardHolder.trim() ? prev.cardHolder : customer.fullName,
+    }));
   }
 
   const resetForm = () => {
@@ -85,7 +100,7 @@ export function ReservationFormFields({
     setTime('19:30');
     setPartySize(2);
     setZone(zones[0] || 'Salle principale');
-    setPaymentChoice('express');
+    setPaymentDetails(createInitialPaymentDetails('', '', 'express'));
     setNotes('');
     setError(null);
     setConfirmed(null);
@@ -103,6 +118,16 @@ export function ReservationFormFields({
 
     if (customerName.trim().length < 2 || customerPhone.trim().length < 6) {
       setError(t.reservation.errNamePhone);
+      return;
+    }
+
+    const paymentErr = validatePaymentDetails(paymentDetails, {
+      lang,
+      requireReference: false,
+      requireCardFullFields: true,
+    });
+    if (paymentErr) {
+      setError(paymentErr);
       return;
     }
 
@@ -133,7 +158,22 @@ export function ReservationFormFields({
           time: normalizedTime,
           partySize,
           zone: normalizedZone,
-          paymentChoice,
+          paymentChoice: paymentDetails.method,
+          paymentMobileProvider:
+            paymentDetails.method === 'mobile_money' ? paymentDetails.mobileProvider : null,
+          paymentMobilePhone:
+            paymentDetails.method === 'mobile_money' ? paymentDetails.mobilePhone.trim() || null : null,
+          paymentMobileReference:
+            paymentDetails.method === 'mobile_money'
+              ? paymentDetails.mobileReference.trim() || null
+              : null,
+          paymentCardBrand: paymentDetails.method === 'carte' ? paymentDetails.cardBrand : null,
+          paymentCardLast4:
+            paymentDetails.method === 'carte'
+              ? extractCardLast4(paymentDetails.cardNumber) || null
+              : null,
+          paymentCardHolder:
+            paymentDetails.method === 'carte' ? paymentDetails.cardHolder.trim() || null : null,
           notes: notes.trim(),
         }),
       });
@@ -223,7 +263,7 @@ export function ReservationFormFields({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="space-y-4">
         <div className="space-y-1.5">
           <label
             htmlFor="res-name"
@@ -251,17 +291,19 @@ export function ReservationFormFields({
           >
             {t.reservation.phone}
           </label>
-          <input
+          <PhoneInput
             id="res-phone"
-            type="tel"
+            variant="underline"
             required
+            lang={lang}
             value={customerPhone}
-            onChange={(e) => {
+            onChange={(val) => {
               idempotencyRef.current = null;
-              setCustomerPhone(e.target.value);
+              setCustomerPhone(val);
+              if (!paymentDetails.mobilePhone.trim()) {
+                setPaymentDetails((prev) => ({ ...prev, mobilePhone: val }));
+              }
             }}
-            placeholder="+243 9XX XXX XXX"
-            className="w-full bg-transparent border-b border-white/25 py-2.5 text-sm text-[#F5F2EC] font-mono-tabular placeholder:text-[#6E675C] focus:outline-none focus:border-[#F59B0A]"
           />
         </div>
       </div>
@@ -379,62 +421,21 @@ export function ReservationFormFields({
         </select>
       </div>
 
-      <div className="space-y-2">
-        <label className="block text-[11px] uppercase tracking-[0.16em] text-[#C9C2B6]">
-          {t.reservation.paymentChoiceLabel}
-        </label>
-        <div className="grid grid-cols-1 gap-2">
-          {(
-            [
-              {
-                value: 'express' as const,
-                title: t.reservation.payExpress,
-                desc: t.reservation.payExpressDesc,
-                icon: Wallet,
-              },
-              {
-                value: 'en_ligne' as const,
-                title: t.reservation.payOnline,
-                desc: t.reservation.payOnlineDesc,
-                icon: CreditCard,
-              },
-              {
-                value: 'mobile_money' as const,
-                title: t.reservation.payMobileMoney,
-                desc: t.reservation.payMobileMoneyDesc,
-                icon: Smartphone,
-              },
-            ] as const
-          ).map((opt) => {
-            const Icon = opt.icon;
-            const active = paymentChoice === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => {
-                  idempotencyRef.current = null;
-                  setPaymentChoice(opt.value);
-                }}
-                className={`w-full text-left border p-3.5 transition-all cursor-pointer flex items-start gap-3 ${
-                  active
-                    ? 'border-[#F59B0A] bg-[#F59B0A]/[0.1] text-[#F4EFE6]'
-                    : 'border-white/[0.1] bg-[#0E0D0C] text-[#ABA295] hover:border-white/30'
-                }`}
-              >
-                <Icon
-                  className="w-4 h-4 shrink-0 mt-0.5"
-                  style={{ color: active ? accentColor : '#7E766B' }}
-                />
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#F4EFE6]">{opt.title}</div>
-                  <div className="text-[11px] text-[#ABA295] mt-0.5 leading-snug">{opt.desc}</div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <PaymentSelector
+        value={paymentDetails}
+        onChange={(next) => {
+          idempotencyRef.current = null;
+          setError(null);
+          setPaymentDetails(next);
+        }}
+        lang={lang}
+        idPrefix="res-pay"
+        expressSubtitle={
+          lang === 'en'
+            ? 'Pay on site upon arrival (payment voucher with QR code issued)'
+            : 'Réglez sur place à votre arrivée (bon de paiement avec QR code)'
+        }
+      />
 
       <div className="space-y-1.5">
         <label

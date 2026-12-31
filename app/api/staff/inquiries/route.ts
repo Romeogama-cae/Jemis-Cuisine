@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireRoles } from '@/lib/server/auth';
+import { publishEvent } from '@/lib/server/realtime';
 import { getStore, updateInquiryStatus } from '@/lib/server/store';
 
 export const dynamic = 'force-dynamic';
@@ -34,6 +35,7 @@ export async function PATCH(req: NextRequest) {
     if (!updated) {
       return NextResponse.json({ error: 'Message introuvable.' }, { status: 404 });
     }
+    publishEvent({ type: 'inquiries_updated' });
     return NextResponse.json({ inquiry: updated });
   } catch {
     return NextResponse.json(

@@ -15,7 +15,7 @@ export function EventsView({ restaurant }: { restaurant: RestaurantConfig }) {
 
   return (
     <section className="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24 space-y-16">
-      <div className="space-y-4 border-b border-white/[0.09] pb-9">
+      <div className="border-b border-white/[0.09] pb-8">
         <StrokeRevealHeading
           key={`events-heading-${lang}`}
           as="h1"
@@ -25,9 +25,6 @@ export function EventsView({ restaurant }: { restaurant: RestaurantConfig }) {
           lines={[t.events.title]}
           className="text-4xl sm:text-5xl lg:text-[3.5rem] leading-[1.06]"
         />
-        <p className="text-sm sm:text-base text-[#ABA295] max-w-2xl leading-relaxed">
-          {t.events.subtitle}
-        </p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-white/[0.09] border border-white/[0.09]">

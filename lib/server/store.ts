@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import type {
   CancellationRecord,
+  CardBrand,
   CurrencyCode,
   CustomerInquiry,
   CustomerReview,
@@ -31,6 +32,16 @@ import type {
   StaffRole,
 } from '@/lib/types';
 import { publishEvent } from '@/lib/server/realtime';
+import {
+  collectAllIdentifiers,
+  generateCustomerCode,
+  generateInquiryCode,
+  generateOrderCode,
+  generateReceiptNumber,
+  generateReservationCode,
+  generateStaffMatricule,
+  generateVoucherCode,
+} from '@/lib/server/identifiers';
 
 export interface StoredStaffUser extends PublicStaffUser {
   passwordHash: string;
@@ -577,6 +588,24 @@ function loadStoreFromDisk(): StoreState {
           parsed.reviews = [];
           dirty = true;
         }
+        // Rétro-remplissage unique des matricules employés et codes clients existants
+        const usedIds = collectAllIdentifiers(parsed);
+        if (Array.isArray(parsed.staffUsers)) {
+          for (const staff of parsed.staffUsers) {
+            if (!staff.matricule || staff.matricule.trim().length < 5) {
+              staff.matricule = generateStaffMatricule(staff.role, usedIds);
+              dirty = true;
+            }
+          }
+        }
+        if (Array.isArray(parsed.customerUsers)) {
+          for (const cus of parsed.customerUsers) {
+            if (!cus.customerCode || cus.customerCode.trim().length < 5) {
+              cus.customerCode = generateCustomerCode(usedIds);
+              dirty = true;
+            }
+          }
+        }
         if (dirty) {
           persistStore(parsed);
         }
@@ -623,6 +652,7 @@ export function sanitizeUser(user: StoredStaffUser): PublicStaffUser {
   void _s;
   return {
     ...safe,
+    matricule: safe.matricule || safe.username.toUpperCase(),
     phone: safe.phone ?? null,
     approvalStatus: safe.approvalStatus ?? 'approved',
   };
@@ -634,6 +664,7 @@ export function sanitizeCustomer(user: StoredCustomerUser): PublicCustomerUser {
   void _s;
   return {
     ...safe,
+    customerCode: safe.customerCode || undefined,
     defaultAddress: safe.defaultAddress || '',
     language: safe.language === 'en' ? 'en' : 'fr',
   };
@@ -680,6 +711,12 @@ export function createOrderServerSide(params: {
   customerId?: string | null;
   deliveryAddress?: string | null;
   paymentMethod: PaymentMethod;
+  paymentMobileProvider?: MobileMoneyProvider | null;
+  paymentMobilePhone?: string | null;
+  paymentMobileReference?: string | null;
+  paymentCardBrand?: CardBrand | null;
+  paymentCardLast4?: string | null;
+  paymentCardHolder?: string | null;
   notes?: string;
   items: { menuItemId: string; quantity: number; note?: string }[];
   source: 'client_qr' | 'serveur';
@@ -752,10 +789,11 @@ export function createOrderServerSide(params: {
   const nowIso = new Date().toISOString();
   const trackingToken = crypto.randomBytes(18).toString('base64url');
   const isWaiterOrder = params.source === 'serveur' && Boolean(params.actor);
+  const usedOrderIds = collectAllIdentifiers(store);
 
   const newOrder: StoredOrder = {
     id: crypto.randomUUID(),
-    orderCode: `CMD-${store.orderSeq}`,
+    orderCode: generateOrderCode(usedOrderIds),
     idempotencyKey: params.idempotencyKey,
     trackingTokenHash: hashTrackingToken(trackingToken),
     tableId,
@@ -777,6 +815,24 @@ export function createOrderServerSide(params: {
         ? (params.deliveryAddress || '').trim().slice(0, 400) || null
         : null,
     paymentMethod: params.paymentMethod,
+    paymentMobileProvider: params.paymentMethod === 'mobile_money' ? params.paymentMobileProvider || null : null,
+    paymentMobilePhone:
+      params.paymentMethod === 'mobile_money'
+        ? (params.paymentMobilePhone || '').trim().slice(0, 30) || null
+        : null,
+    paymentMobileReference:
+      params.paymentMethod === 'mobile_money'
+        ? (params.paymentMobileReference || '').trim().slice(0, 64) || null
+        : null,
+    paymentCardBrand: params.paymentMethod === 'carte' ? params.paymentCardBrand || null : null,
+    paymentCardLast4:
+      params.paymentMethod === 'carte'
+        ? (params.paymentCardLast4 || '').replace(/\D/g, '').slice(-4) || null
+        : null,
+    paymentCardHolder:
+      params.paymentMethod === 'carte'
+        ? (params.paymentCardHolder || '').trim().slice(0, 80) || null
+        : null,
     // Règle métier absolue : aucune commande client n'entre en cuisine sans validation serveur
     status: isWaiterOrder ? 'validee_cuisine' : 'en_attente_serveur',
     items: computedItems,
@@ -990,7 +1046,11 @@ export function recordOrderPayment(params: {
   method: PaymentMethod;
   amountTenderedMinor?: number | null;
   mobileProvider?: MobileMoneyProvider | null;
+  mobilePhone?: string | null;
   mobileReference?: string | null;
+  cardBrand?: CardBrand | null;
+  cardLast4?: string | null;
+  cardHolder?: string | null;
   actor: { id: string; fullName: string };
 }): StoredOrder {
   const store = getStore();
@@ -1009,7 +1069,11 @@ export function recordOrderPayment(params: {
   let amountTenderedMinor: number | null = null;
   let changeDueMinor: number | null = null;
   let mobileProvider: MobileMoneyProvider | null = null;
+  let mobilePhone: string | null = null;
   let mobileReference: string | null = null;
+  let cardBrand: CardBrand | null = null;
+  let cardLast4: string | null = null;
+  let cardHolder: string | null = null;
 
   if (params.method === 'especes') {
     const tendered = Math.round(Number(params.amountTenderedMinor));
@@ -1018,6 +1082,17 @@ export function recordOrderPayment(params: {
     }
     amountTenderedMinor = tendered;
     changeDueMinor = tendered - order.totalMinor;
+  } else if (params.method === 'carte') {
+    if (!params.cardBrand) {
+      throw new Error('Veuillez choisir le réseau de carte bancaire.');
+    }
+    const cleanLast4 = (params.cardLast4 || '').replace(/\D/g, '').slice(-4);
+    if (cleanLast4.length < 4) {
+      throw new Error('Veuillez saisir les 4 derniers chiffres de la carte.');
+    }
+    cardBrand = params.cardBrand;
+    cardLast4 = cleanLast4;
+    cardHolder = (params.cardHolder || '').trim().slice(0, 80) || null;
   } else {
     const ref = (params.mobileReference || '').trim();
     if (!params.mobileProvider) {
@@ -1027,14 +1102,22 @@ export function recordOrderPayment(params: {
       throw new Error('La référence de transaction Mobile Money est obligatoire (vérification manuelle).');
     }
     mobileProvider = params.mobileProvider;
+    mobilePhone = (params.mobilePhone || '').trim().slice(0, 30) || null;
     mobileReference = ref.slice(0, 64);
   }
 
   const nowIso = new Date().toISOString();
   const year = new Date().getFullYear();
   store.receiptSeq += 1;
-  order.receiptNumber = `REC-${year}-${String(store.receiptSeq).padStart(4, '0')}`;
+  const usedReceiptIds = collectAllIdentifiers(store);
+  order.receiptNumber = generateReceiptNumber(usedReceiptIds, year);
   order.paymentMethod = params.method;
+  order.paymentMobileProvider = mobileProvider;
+  order.paymentMobilePhone = mobilePhone;
+  order.paymentMobileReference = mobileReference;
+  order.paymentCardBrand = cardBrand;
+  order.paymentCardLast4 = cardLast4;
+  order.paymentCardHolder = cardHolder;
   order.status = 'payee';
   order.paidAt = nowIso;
   order.payment = {
@@ -1043,7 +1126,11 @@ export function recordOrderPayment(params: {
     amountTenderedMinor,
     changeDueMinor,
     mobileProvider,
+    mobilePhone,
     mobileReference,
+    cardBrand,
+    cardLast4,
+    cardHolder,
     cashierId: params.actor.id,
     cashierName: params.actor.fullName,
     paidAt: nowIso,
@@ -1115,16 +1202,26 @@ export function createDailyClosing(params: {
     orange_money: 0,
     afrimoney: 0,
   };
+  const cardByBrand: Record<CardBrand, number> = {
+    visa: 0,
+    mastercard: 0,
+    amex: 0,
+    unionpay: 0,
+  };
 
   for (const o of todayPaid) {
     if (o.payment?.method === 'especes') {
       cashExpectedMinor += o.payment.amountDueMinor;
+    } else if (o.payment?.method === 'carte') {
+      const brand = o.payment.cardBrand || 'visa';
+      cardByBrand[brand] += o.payment.amountDueMinor;
     } else if (o.payment?.method === 'mobile_money' && o.payment.mobileProvider) {
       mobileMoneyByProvider[o.payment.mobileProvider] += o.payment.amountDueMinor;
     }
   }
 
   const mobileMoneyTotalMinor = Object.values(mobileMoneyByProvider).reduce((a, b) => a + b, 0);
+  const cardTotalMinor = Object.values(cardByBrand).reduce((a, b) => a + b, 0);
   const cashDeclaredMinor = Math.max(0, Math.round(Number(params.cashDeclaredMinor) || 0));
 
   const closing: DailyClosing = {
@@ -1140,7 +1237,9 @@ export function createDailyClosing(params: {
     cashVarianceMinor: cashDeclaredMinor - cashExpectedMinor,
     mobileMoneyByProvider,
     mobileMoneyTotalMinor,
-    totalNetMinor: cashExpectedMinor + mobileMoneyTotalMinor,
+    cardByBrand,
+    cardTotalMinor,
+    totalNetMinor: cashExpectedMinor + mobileMoneyTotalMinor + cardTotalMinor,
     currency: store.restaurant.currency,
     notes: (params.notes || '').trim().slice(0, 300),
   };
@@ -1170,6 +1269,12 @@ export function buildManagerReport(): ManagerReport {
     orange_money: 0,
     afrimoney: 0,
   };
+  const cardByBrand: Record<CardBrand, number> = {
+    visa: 0,
+    mastercard: 0,
+    amex: 0,
+    unionpay: 0,
+  };
 
   const hourlyMap = new Map<string, { totalMinor: number; orders: number }>();
   const itemMap = new Map<string, { quantity: number; revenueMinor: number }>();
@@ -1177,6 +1282,9 @@ export function buildManagerReport(): ManagerReport {
   for (const o of paidOrders) {
     if (o.payment?.method === 'especes') {
       cashTotalMinor += o.payment.amountDueMinor;
+    } else if (o.payment?.method === 'carte') {
+      const brand = o.payment.cardBrand || 'visa';
+      cardByBrand[brand] += o.payment.amountDueMinor;
     } else if (o.payment?.method === 'mobile_money' && o.payment.mobileProvider) {
       mobileMoneyByProvider[o.payment.mobileProvider] += o.payment.amountDueMinor;
     }
@@ -1196,7 +1304,8 @@ export function buildManagerReport(): ManagerReport {
   }
 
   const mobileMoneyTotalMinor = Object.values(mobileMoneyByProvider).reduce((a, b) => a + b, 0);
-  const salesNetMinor = cashTotalMinor + mobileMoneyTotalMinor;
+  const cardTotalMinor = Object.values(cardByBrand).reduce((a, b) => a + b, 0);
+  const salesNetMinor = cashTotalMinor + mobileMoneyTotalMinor + cardTotalMinor;
   const cancelledAmountMinor = cancelledToday.reduce((acc, o) => acc + o.totalMinor, 0);
 
   // Temps moyen de préparation (validation serveur -> prête cuisine)
@@ -1237,6 +1346,8 @@ export function buildManagerReport(): ManagerReport {
     refusedCount: refusedToday.length,
     cancelledCount: cancelledToday.length,
     cashTotalMinor,
+    cardTotalMinor,
+    cardByBrand,
     mobileMoneyTotalMinor,
     mobileMoneyByProvider,
     avgPrepMinutes: avg(prepDurations),
@@ -1260,6 +1371,12 @@ export function createReservationRequest(params: {
   zone?: string;
   notes?: string;
   paymentChoice?: ReservationPaymentChoice;
+  paymentMobileProvider?: MobileMoneyProvider | null;
+  paymentMobilePhone?: string | null;
+  paymentMobileReference?: string | null;
+  paymentCardBrand?: CardBrand | null;
+  paymentCardLast4?: string | null;
+  paymentCardHolder?: string | null;
 }): { reservation: ReservationRequest; duplicate: boolean } {
   const store = getStore();
   if (!Array.isArray(store.reservations)) {
@@ -1276,10 +1393,11 @@ export function createReservationRequest(params: {
   const nextSeq = (store.reservationSeq ?? 1000) + 1;
   store.reservationSeq = nextSeq;
   const paymentChoice: ReservationPaymentChoice = params.paymentChoice || 'express';
+  const usedResvIds = collectAllIdentifiers(store);
 
   const reservation: ReservationRequest = {
     id: `res-${crypto.randomUUID()}`,
-    reservationCode: `RES-${nextSeq}`,
+    reservationCode: generateReservationCode(usedResvIds),
     idempotencyKey: params.idempotencyKey,
     customerName: params.customerName.trim(),
     customerPhone: params.customerPhone.trim(),
@@ -1291,6 +1409,24 @@ export function createReservationRequest(params: {
     zone: (params.zone || 'Salle principale').trim(),
     notes: (params.notes || '').trim(),
     paymentChoice,
+    paymentMobileProvider: paymentChoice === 'mobile_money' ? params.paymentMobileProvider || null : null,
+    paymentMobilePhone:
+      paymentChoice === 'mobile_money'
+        ? (params.paymentMobilePhone || '').trim().slice(0, 30) || null
+        : null,
+    paymentMobileReference:
+      paymentChoice === 'mobile_money'
+        ? (params.paymentMobileReference || '').trim().slice(0, 64) || null
+        : null,
+    paymentCardBrand: paymentChoice === 'carte' ? params.paymentCardBrand || null : null,
+    paymentCardLast4:
+      paymentChoice === 'carte'
+        ? (params.paymentCardLast4 || '').replace(/\D/g, '').slice(-4) || null
+        : null,
+    paymentCardHolder:
+      paymentChoice === 'carte'
+        ? (params.paymentCardHolder || '').trim().slice(0, 80) || null
+        : null,
     voucherCode: null,
     voucherType: null,
     voucherGeneratedAt: null,
@@ -1343,11 +1479,10 @@ export function updateReservationStatus(
     const choice: ReservationPaymentChoice = target.paymentChoice || 'express';
     const voucherType: ReservationVoucherType =
       choice === 'express' ? 'bon_paiement' : 'bon_confirmation';
-    const prefix = voucherType === 'bon_paiement' ? 'BON-PAY' : 'BON-RES';
-    const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
+    const usedVoucherIds = collectAllIdentifiers(store);
     target.paymentChoice = choice;
     target.voucherType = voucherType;
-    target.voucherCode = `${prefix}-${target.reservationCode.replace('RES-', '')}-${suffix}`;
+    target.voucherCode = generateVoucherCode(voucherType, usedVoucherIds);
     target.voucherGeneratedAt = new Date().toISOString();
   }
   persistStore(store);
@@ -1375,10 +1510,11 @@ export function createCustomerInquiry(params: {
   }
   const nextSeq = (store.inquirySeq ?? 1000) + 1;
   store.inquirySeq = nextSeq;
+  const usedInqIds = collectAllIdentifiers(store);
 
   const inquiry: CustomerInquiry = {
     id: `inq-${crypto.randomUUID()}`,
-    inquiryCode: `MSG-${nextSeq}`,
+    inquiryCode: generateInquiryCode(usedInqIds),
     idempotencyKey: params.idempotencyKey,
     type: params.type,
     name: params.name.trim(),
@@ -1534,3 +1670,33 @@ export function updateCurrency(newCurrency: CurrencyCode): void {
   });
   store.restaurant.currency = newCurrency;
 }
+
+export function findOrderByReceiptOrCode(rawCode: string): Order | null {
+  const needle = rawCode.trim().toUpperCase();
+  if (!needle) return null;
+  const store = getStore();
+  const match = store.orders.find(
+    (o) =>
+      (o.receiptNumber && o.receiptNumber.trim().toUpperCase() === needle) ||
+      o.orderCode.trim().toUpperCase() === needle
+  );
+  return match ? sanitizeOrder(match) : null;
+}
+
+export function findReservationByVoucherCode(rawCode: string): ReservationRequest | null {
+  const needle = rawCode.trim().toUpperCase();
+  if (!needle) return null;
+  const store = getStore();
+  if (!Array.isArray(store.reservations)) return null;
+  const match = store.reservations.find(
+    (r) =>
+      (r.voucherCode && r.voucherCode.trim().toUpperCase() === needle) ||
+      r.reservationCode.trim().toUpperCase() === needle
+  );
+  if (!match) return null;
+  return {
+    ...match,
+    idempotencyKey: '',
+  };
+}
+

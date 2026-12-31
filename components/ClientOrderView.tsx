@@ -25,15 +25,24 @@ import type {
   MenuItem,
   Order,
   OrderStatus,
-  PaymentMethod,
 } from '@/lib/types';
 import {
+  CARD_BRAND_LABELS,
   formatMoney,
   formatMoneyOrPending,
   formatOrderDestination,
   isValidSafeUrl,
+  MOBILE_MONEY_LABELS,
   STATUS_LABELS,
 } from '@/lib/types';
+import { PhoneInput } from '@/components/PhoneInput';
+import {
+  createInitialPaymentDetails,
+  extractCardLast4,
+  PaymentSelector,
+  validatePaymentDetails,
+  type PaymentDetailsValue,
+} from '@/components/PaymentSelector';
 import { PublicShell } from '@/components/PublicShell';
 import { ConnectionBanner } from '@/components/ConnectionBanner';
 import { useCustomerAuth } from '@/components/CustomerAuthContext';
@@ -155,7 +164,9 @@ export function ClientOrderView({
   const [deliveryLocationMode, setDeliveryLocationMode] = useState<'address' | 'gps'>('address');
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('especes');
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsValue>(() =>
+    createInitialPaymentDetails(customer?.phone || '', customer?.fullName || '', 'express')
+  );
   const [orderNotes, setOrderNotes] = useState('');
 
   const [syncedCustomerId, setSyncedCustomerId] = useState(customer?.id || '');
@@ -165,6 +176,11 @@ export function ClientOrderView({
     if (!customerPhone.trim()) setCustomerPhone(customer.phone);
     if (!customerEmail.trim()) setCustomerEmail(customer.email);
     if (!deliveryAddress.trim()) setDeliveryAddress(customer.defaultAddress || '');
+    setPaymentDetails((prev) => ({
+      ...prev,
+      mobilePhone: prev.mobilePhone.trim() ? prev.mobilePhone : customer.phone,
+      cardHolder: prev.cardHolder.trim() ? prev.cardHolder : customer.fullName,
+    }));
   }
 
   const pendingIdempotencyRef = useRef<string | null>(null);
@@ -462,6 +478,18 @@ export function ClientOrderView({
       }
     }
 
+    const paymentErr = validatePaymentDetails(paymentDetails, {
+      lang,
+      requireReference: false,
+      requireCardFullFields: true,
+    });
+    if (paymentErr) {
+      setTableBannerOpen(false);
+      setCartOpen(true);
+      setSubmitError(paymentErr);
+      return;
+    }
+
     if (!pendingIdempotencyRef.current) {
       pendingIdempotencyRef.current = `qr-${crypto.randomUUID()}`;
     }
@@ -498,7 +526,22 @@ export function ClientOrderView({
               : customer?.email || null,
           deliveryAddress:
             fulfillment !== 'sur_place' ? deliveryAddress.trim() || null : null,
-          paymentMethod,
+          paymentMethod: paymentDetails.method === 'express' ? 'especes' : paymentDetails.method,
+          paymentMobileProvider:
+            paymentDetails.method === 'mobile_money' ? paymentDetails.mobileProvider : null,
+          paymentMobilePhone:
+            paymentDetails.method === 'mobile_money' ? paymentDetails.mobilePhone.trim() || null : null,
+          paymentMobileReference:
+            paymentDetails.method === 'mobile_money'
+              ? paymentDetails.mobileReference.trim() || null
+              : null,
+          paymentCardBrand: paymentDetails.method === 'carte' ? paymentDetails.cardBrand : null,
+          paymentCardLast4:
+            paymentDetails.method === 'carte'
+              ? extractCardLast4(paymentDetails.cardNumber) || null
+              : null,
+          paymentCardHolder:
+            paymentDetails.method === 'carte' ? paymentDetails.cardHolder.trim() || null : null,
           notes: orderNotes.trim(),
           items: orderItemsPayload,
         }),
@@ -668,15 +711,33 @@ export function ClientOrderView({
                   </div>
                 )}
                 <div className="text-xs text-[#A89F92]">
-                  {trackedOrder.paymentMethod === 'especes'
-                    ? trackedOrder.fulfillment === 'a_emporter'
-                      ? t.order.cashPickup
-                      : trackedOrder.fulfillment === 'livraison'
-                      ? t.order.cashDelivery
-                      : t.order.cashCounter
-                    : trackedOrder.fulfillment === 'a_emporter'
-                    ? t.order.mobilePickup
-                    : t.order.mobileCounter}
+                  {trackedOrder.paymentMethod === 'carte'
+                    ? `${lang === 'en' ? 'Bank card' : 'Carte bancaire'}${
+                        trackedOrder.paymentCardBrand
+                          ? ` · ${CARD_BRAND_LABELS[trackedOrder.paymentCardBrand]}`
+                          : ''
+                      }${trackedOrder.paymentCardLast4 ? ` •••• ${trackedOrder.paymentCardLast4}` : ''}`
+                    : trackedOrder.paymentMethod === 'especes'
+                    ? lang === 'en'
+                      ? `Express payment (${
+                          trackedOrder.fulfillment === 'a_emporter'
+                            ? 'pickup'
+                            : trackedOrder.fulfillment === 'livraison'
+                            ? 'on delivery'
+                            : 'on-site'
+                        })`
+                      : `Paiement express (${
+                          trackedOrder.fulfillment === 'a_emporter'
+                            ? 'au retrait'
+                            : trackedOrder.fulfillment === 'livraison'
+                            ? 'à la livraison'
+                            : 'sur place'
+                        })`
+                    : `Mobile Money${
+                        trackedOrder.paymentMobileProvider
+                          ? ` · ${MOBILE_MONEY_LABELS[trackedOrder.paymentMobileProvider]}`
+                          : ''
+                      }`}
                 </div>
               </div>
             </div>
@@ -1414,31 +1475,10 @@ export function ClientOrderView({
                       </div>
                     )}
 
-                    <div className="border-l-2 border-[#F59B0A]/70 bg-[#F59B0A]/[0.07] p-3.5 text-xs text-[#F4EFE6] flex items-center justify-between gap-3">
-                      <div>
-                        <div className="font-semibold text-[#F59B0A]">{t.order.dineIn}</div>
-                        <div className="text-[#ABA295] mt-0.5">
-                          {tableCode
-                            ? `${t.order.selectedTableLabel} : ${tables.find((x) => x.code === tableCode)?.label || tableCode}`
-                            : t.order.chooseTableSubtitle}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSubmitError(null);
-                          setCartOpen(false);
-                          setTableBannerOpen(true);
-                        }}
-                        className="px-3 py-1.5 border border-[#F59B0A]/50 text-[10px] uppercase tracking-[0.14em] text-[#F59B0A] hover:bg-[#F59B0A]/15 shrink-0 cursor-pointer transition-colors"
-                      >
-                        {tableCode ? (lang === 'en' ? 'Change' : 'Modifier') : t.order.selectTable}
-                      </button>
-                    </div>
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-3">
                       <div className="space-y-1">
                         <label
                           htmlFor="cust-name"
@@ -1455,7 +1495,7 @@ export function ClientOrderView({
                             setCustomerName(e.target.value);
                           }}
                           placeholder={t.order.customerNamePlaceholder}
-                          className="w-full min-h-[44px] px-3 border border-white/15 bg-[#111111] text-sm text-[#F5F2EC] placeholder:text-[#7D766B] focus:outline-none focus:border-[#F59B0A]"
+                          className="w-full min-h-[44px] px-3 border border-white/15 bg-[#121110] text-sm text-[#F5F2EC] placeholder:text-[#7D766B] focus:outline-none focus:border-[#F59B0A]"
                         />
                       </div>
                       <div className="space-y-1">
@@ -1465,16 +1505,18 @@ export function ClientOrderView({
                         >
                           {t.order.customerPhone}
                         </label>
-                        <input
+                        <PhoneInput
                           id="cust-phone"
-                          type="tel"
                           value={customerPhone}
-                          onChange={(e) => {
+                          onChange={(val) => {
                             pendingIdempotencyRef.current = null;
-                            setCustomerPhone(e.target.value);
+                            setCustomerPhone(val);
+                            if (!paymentDetails.mobilePhone.trim()) {
+                              setPaymentDetails((prev) => ({ ...prev, mobilePhone: val }));
+                            }
                           }}
-                          placeholder="+243 9XX XXX XXX"
-                          className="w-full min-h-[44px] px-3 border border-white/15 bg-[#111111] text-sm text-[#F5F2EC] placeholder:text-[#7D766B] focus:outline-none focus:border-[#F59B0A]"
+                          lang={lang}
+                          required
                         />
                       </div>
                     </div>
@@ -1624,49 +1666,30 @@ export function ClientOrderView({
                   </div>
                 )}
 
-                {/* Moyen de paiement */}
-                <div className="space-y-2">
-                  <label className="block text-[11px] uppercase tracking-[0.14em] text-[#C9C2B6]">
-                    {t.order.paymentMethod}
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        pendingIdempotencyRef.current = null;
-                        setPaymentMethod('especes');
-                      }}
-                      className={`min-h-[40px] border text-xs uppercase tracking-[0.12em] font-medium transition-colors cursor-pointer ${
-                        paymentMethod === 'especes'
-                          ? 'text-[#121110] font-semibold border-transparent'
-                          : 'bg-[#111111] border-white/15 text-[#C9C2B6] hover:border-white/40'
-                      }`}
-                      style={paymentMethod === 'especes' ? { backgroundColor: accent } : undefined}
-                    >
-                      {t.order.cash}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        pendingIdempotencyRef.current = null;
-                        setPaymentMethod('mobile_money');
-                      }}
-                      className={`min-h-[40px] border text-xs uppercase tracking-[0.12em] font-medium transition-colors cursor-pointer ${
-                        paymentMethod === 'mobile_money'
-                          ? 'text-[#121110] font-semibold border-transparent'
-                          : 'bg-[#111111] border-white/15 text-[#C9C2B6] hover:border-white/40'
-                      }`}
-                      style={paymentMethod === 'mobile_money' ? { backgroundColor: accent } : undefined}
-                    >
-                      {t.order.mobileMoney}
-                    </button>
-                  </div>
-                  {paymentMethod === 'mobile_money' && (
-                    <p className="text-xs text-[#A89F92] leading-relaxed">
-                      {t.order.mobileMoneyHint}
-                    </p>
-                  )}
-                </div>
+                {/* Mode de paiement (Express sur place, Mobile Money & Carte bancaire) */}
+                <PaymentSelector
+                  value={paymentDetails}
+                  onChange={(next) => {
+                    pendingIdempotencyRef.current = null;
+                    setSubmitError(null);
+                    setPaymentDetails(next);
+                  }}
+                  lang={lang}
+                  idPrefix="cart-pay"
+                  expressSubtitle={
+                    fulfillment === 'a_emporter'
+                      ? lang === 'en'
+                        ? 'Pay on site upon pickup'
+                        : 'Réglez sur place lors du retrait'
+                      : fulfillment === 'livraison'
+                      ? lang === 'en'
+                        ? 'Pay on delivery (express / cash)'
+                        : 'Réglez à la livraison (express / espèces)'
+                      : lang === 'en'
+                      ? 'Pay on site at the table or counter'
+                      : 'Réglez sur place à la table ou à la caisse'
+                  }
+                />
 
                 {/* Note selon la tâche */}
                 <div className="space-y-1">
@@ -1717,17 +1740,38 @@ export function ClientOrderView({
                   </span>
                 </div>
                 {fulfillment === 'sur_place' ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSubmitError(null);
-                      setCartOpen(false);
-                      setTableBannerOpen(true);
-                    }}
-                    className="btn-gold w-full min-h-[48px] text-[11px] font-semibold uppercase tracking-[0.18em] cursor-pointer"
-                  >
-                    {t.order.continueToTable}
-                  </button>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSubmitError(null);
+                        setCartOpen(false);
+                      }}
+                      className="min-h-[48px] px-4 border border-white/[0.18] text-[#F4EFE6] hover:border-white/45 text-[11px] font-medium uppercase tracking-[0.16em] transition-colors cursor-pointer"
+                    >
+                      {lang === 'en' ? 'Cancel' : 'Annuler'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const paymentErr = validatePaymentDetails(paymentDetails, {
+                          lang,
+                          requireReference: false,
+                          requireCardFullFields: true,
+                        });
+                        if (paymentErr) {
+                          setSubmitError(paymentErr);
+                          return;
+                        }
+                        setSubmitError(null);
+                        setCartOpen(false);
+                        setTableBannerOpen(true);
+                      }}
+                      className="btn-gold min-h-[48px] px-4 text-[11px] font-semibold uppercase tracking-[0.16em] cursor-pointer"
+                    >
+                      {lang === 'en' ? 'Next' : 'Suivant'}
+                    </button>
+                  </div>
                 ) : (
                   <button
                     type="button"

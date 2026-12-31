@@ -1,15 +1,19 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   CalendarClock,
   Check,
   ClipboardPlus,
   Clock,
+  Download,
   MapPin,
   Minus,
   Phone,
   Plus,
+  Printer,
+  QrCode,
   Search,
   Truck,
   UserCheck,
@@ -22,19 +26,28 @@ import type {
   MenuCategory,
   MenuItem,
   Order,
-  PaymentMethod,
   ReservationRequest,
   RestaurantConfig,
 } from '@/lib/types';
 import {
+  CARD_BRAND_LABELS,
   DELIVERY_STATUS_LABELS,
   formatMoney,
   formatMoneyOrPending,
   formatOrderDestination,
   formatTimeShort,
+  MOBILE_MONEY_LABELS,
   STATUS_LABELS,
 } from '@/lib/types';
 import { useAuth } from '@/components/AuthContext';
+import { PhoneInput } from '@/components/PhoneInput';
+import {
+  createInitialPaymentDetails,
+  PaymentSelector,
+  type PaymentDetailsValue,
+} from '@/components/PaymentSelector';
+import { downloadVoucherPdf } from '@/lib/pdf-export';
+import { ReservationVoucherModal } from '@/components/ReservationVoucherModal';
 
 interface WaiterViewProps {
   restaurant: RestaurantConfig;
@@ -88,6 +101,9 @@ export function WaiterView({
     { id: string; fullName: string; username: string; phone?: string | null }[]
   >([]);
   const [newTransferredAlert, setNewTransferredAlert] = useState<ReservationRequest | null>(null);
+  const [viewingVoucherResv, setViewingVoucherResv] = useState<ReservationRequest | null>(null);
+  const [voucherAutoPrint, setVoucherAutoPrint] = useState(false);
+  const [pdfBusyId, setPdfBusyId] = useState<string | null>(null);
   const seenResvIdsRef = useRef<Set<string> | null>(null);
 
   // Prise de commande manuelle serveur (client sans smartphone)
@@ -97,7 +113,9 @@ export function WaiterView({
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('especes');
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsValue>(() =>
+    createInitialPaymentDetails('', '', 'express')
+  );
   const [notes, setNotes] = useState('');
   const [draftItems, setDraftItems] = useState<Record<string, number>>({});
   const [selectedCat, setSelectedCat] = useState('all');
@@ -381,7 +399,11 @@ export function WaiterView({
           customerPhone: fulfillment !== 'sur_place' ? customerPhone.trim() : null,
           deliveryAddress:
             fulfillment !== 'sur_place' ? deliveryAddress.trim() || null : null,
-          paymentMethod,
+          paymentMethod: paymentDetails.method === 'express' ? 'especes' : paymentDetails.method,
+          paymentMobileProvider:
+            paymentDetails.method === 'mobile_money' ? paymentDetails.mobileProvider : null,
+          paymentCardBrand:
+            paymentDetails.method === 'carte' ? paymentDetails.cardBrand : null,
           notes,
           items: draftLines.map((l) => ({ menuItemId: l.item.id, quantity: l.quantity })),
         }),
@@ -392,6 +414,7 @@ export function WaiterView({
       setCustomerName('');
       setCustomerPhone('');
       setDeliveryAddress('');
+      setPaymentDetails(createInitialPaymentDetails('', '', 'express'));
       setNotes('');
       idemRef.current = null;
       setNewOrderOpen(false);
@@ -477,18 +500,10 @@ export function WaiterView({
   return (
     <div className="space-y-6">
       {/* En-tête service en salle */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
-        <div>
-          <p className="text-[10px] uppercase tracking-[0.26em] text-[#F59B0A] mb-1">
-            Salle & réservations
-          </p>
-          <h1 className="font-display font-medium text-3xl text-[#F4EFE6]">
-            Service en salle
-          </h1>
-          <p className="text-sm text-[#ABA295] mt-1">
-            Relié en direct au site client, aux réservations, à la cuisine et à la caisse.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
+        <h1 className="font-display font-medium text-2xl sm:text-3xl text-[#F4EFE6]">
+          Service en salle
+        </h1>
         <button
           type="button"
           onClick={() => {
@@ -586,32 +601,43 @@ export function WaiterView({
       {/* Onglets Commandes / Réservations + filtres */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-1 p-1 bg-[#1A1917] border border-[#F7B733]/12 rounded-xl w-fit">
-          <button
-            type="button"
-            onClick={() => setViewTab('commandes')}
-            className={`min-h-[40px] px-4 rounded-lg text-sm font-medium cursor-pointer whitespace-nowrap ${
-              viewTab === 'commandes'
-                ? 'bg-[#2A2723] text-[#F7B733] shadow-sm'
-                : 'text-[#A89F92] hover:text-[#EFEAE2]'
-            }`}
-          >
-            Commandes ({counts.pending + counts.ready + counts.inKitchen + counts.served})
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setViewTab('reservations');
-              setNewTransferredAlert(null);
-            }}
-            className={`min-h-[40px] px-4 rounded-lg text-sm font-medium cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
-              viewTab === 'reservations'
-                ? 'bg-[#2A2723] text-[#F7B733] shadow-sm'
-                : 'text-[#A89F92] hover:text-[#EFEAE2]'
-            }`}
-          >
-            <CalendarClock className="w-4 h-4" />
-            Réservations{counts.confirmedRes > 0 ? ` (${counts.confirmedRes})` : ''}
-          </button>
+          {(
+            [
+              {
+                key: 'commandes' as const,
+                label: `Commandes (${counts.pending + counts.ready + counts.inKitchen + counts.served})`,
+              },
+              {
+                key: 'reservations' as const,
+                label: `Réservations${counts.confirmedRes > 0 ? ` (${counts.confirmedRes})` : ''}`,
+              },
+            ] as const
+          ).map(({ key, label }) => {
+            const active = viewTab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setViewTab(key);
+                  if (key === 'reservations') setNewTransferredAlert(null);
+                }}
+                className={`relative min-h-[40px] px-4 rounded-lg text-sm font-medium cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${
+                  active ? 'text-[#F7B733]' : 'text-[#A89F92] hover:text-[#EFEAE2]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="waiter-tab-pill"
+                    className="absolute inset-0 rounded-lg bg-[#2A2723]"
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  />
+                )}
+                {key === 'reservations' && <CalendarClock className="w-4 h-4 relative z-10" />}
+                <span className="relative z-10">{label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {viewTab === 'commandes' && (
@@ -716,7 +742,13 @@ export function WaiterView({
 
                     <div className="flex items-center justify-between text-[11px] text-[#8E877B]">
                       <span>{order.source === 'client_qr' ? 'Site client' : 'Prise serveur'}</span>
-                      <span>{order.paymentMethod === 'mobile_money' ? 'Mobile Money' : 'Espèces'}</span>
+                      <span>
+                        {order.paymentMethod === 'carte'
+                          ? `Carte${order.paymentCardBrand ? ` · ${CARD_BRAND_LABELS[order.paymentCardBrand]}` : ''}`
+                          : order.paymentMethod === 'mobile_money'
+                            ? `Mobile Money${order.paymentMobileProvider ? ` · ${MOBILE_MONEY_LABELS[order.paymentMobileProvider]}` : ''}`
+                            : 'Express (sur place)'}
+                      </span>
                     </div>
 
                     <div className="flex items-center gap-2 pt-1">
@@ -1032,9 +1064,53 @@ export function WaiterView({
                         )}
                       </td>
                       <td className="py-3 text-right whitespace-nowrap text-xs">
-                        <span className="inline-block px-2.5 py-1 rounded-full border bg-[#182920] border-[#2F7D57] text-[#86EFAC]">
-                          Confirmée
-                        </span>
+                        <div className="inline-flex flex-col items-end gap-1.5">
+                          <span className="inline-block px-2.5 py-1 rounded-full border bg-[#182920] border-[#2F7D57] text-[#86EFAC]">
+                            Confirmée
+                          </span>
+                          {r.voucherCode && (
+                            <div className="flex flex-wrap justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setVoucherAutoPrint(false);
+                                  setViewingVoucherResv(r);
+                                }}
+                                className="min-h-[32px] px-2.5 rounded-lg border border-[#F7B733]/40 text-[#F7B733] hover:bg-[#2A241A] inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <QrCode className="w-3.5 h-3.5" />
+                                Voir
+                              </button>
+                              <button
+                                type="button"
+                                disabled={pdfBusyId === r.id}
+                                onClick={async () => {
+                                  setPdfBusyId(r.id);
+                                  try {
+                                    await downloadVoucherPdf(r, restaurant, 'fr');
+                                  } finally {
+                                    setPdfBusyId(null);
+                                  }
+                                }}
+                                className="min-h-[32px] px-2.5 rounded-lg border border-[#F7B733]/40 text-[#F7B733] hover:bg-[#2A241A] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                                {pdfBusyId === r.id ? '…' : 'PDF'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setVoucherAutoPrint(true);
+                                  setViewingVoucherResv(r);
+                                }}
+                                className="min-h-[32px] px-2.5 rounded-lg border border-white/[0.14] text-[#F4EFE6] hover:bg-[#22201D] inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                Imprimer
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -1132,7 +1208,7 @@ export function WaiterView({
             </div>
 
             <div className="overflow-y-auto p-5 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <select
                   value={fulfillment}
                   onChange={(e) => setFulfillment(e.target.value as FulfillmentType)}
@@ -1165,24 +1241,15 @@ export function WaiterView({
                   />
                 )}
 
-                <select
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                  className="min-h-[44px] px-3 rounded-xl border border-[#F7B733]/20 bg-[#121110] text-[#EFEAE2] text-sm focus:outline-none focus:border-[#F59B0A]"
-                >
-                  <option value="especes">Espèces</option>
-                  <option value="mobile_money">Mobile Money</option>
-                </select>
               </div>
 
               {fulfillment !== 'sur_place' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    type="tel"
-                    placeholder="Téléphone du client *"
+                <div className="space-y-3">
+                  <PhoneInput
                     value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-[#F7B733]/20 bg-[#121110] text-[#EFEAE2] text-sm focus:outline-none focus:border-[#F59B0A]"
+                    onChange={setCustomerPhone}
+                    lang="fr"
+                    aria-label="Téléphone du client"
                   />
                   <input
                     type="text"
@@ -1197,6 +1264,18 @@ export function WaiterView({
                   />
                 </div>
               )}
+
+              <div className="pt-1">
+                <PaymentSelector
+                  value={paymentDetails}
+                  onChange={setPaymentDetails}
+                  lang="fr"
+                  idPrefix="waiter-pay"
+                  hideMobileFields
+                  hideCardFields
+                  expressSubtitle="Le client réglera sur place à la table, à la caisse ou auprès du livreur"
+                />
+              </div>
 
               <div className="flex gap-2 overflow-x-auto pb-1">
                 <button
@@ -1319,6 +1398,19 @@ export function WaiterView({
             </div>
           </div>
         </div>
+      )}
+
+      {viewingVoucherResv && (
+        <ReservationVoucherModal
+          reservation={viewingVoucherResv}
+          restaurant={restaurant}
+          lang="fr"
+          autoPrint={voucherAutoPrint}
+          onClose={() => {
+            setViewingVoucherResv(null);
+            setVoucherAutoPrint(false);
+          }}
+        />
       )}
     </div>
   );

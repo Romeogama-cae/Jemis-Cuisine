@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { motion } from 'motion/react';
 import {
   CheckCircle2,
   Clock,
@@ -13,7 +14,9 @@ import {
   UserCheck,
 } from 'lucide-react';
 import {
+  CARD_BRAND_LABELS,
   DELIVERY_STATUS_LABELS,
+  MOBILE_MONEY_LABELS,
   STATUS_LABELS,
   formatMoney,
   formatTimeShort,
@@ -22,6 +25,7 @@ import {
   type PublicStaffUser,
   type RestaurantConfig,
 } from '@/lib/types';
+import { PhoneInput } from '@/components/PhoneInput';
 
 interface DriverViewProps {
   token: string;
@@ -133,16 +137,10 @@ export function DriverView({
           </button>
         </div>
       )}
-      <div className="border-b border-white/[0.08] pb-5">
-        <p className="text-[10px] uppercase tracking-[0.26em] text-[#F59B0A] mb-1">
-          Logistique & liaison client
-        </p>
-        <h1 className="font-display font-medium text-3xl text-[#F4EFE6]">
+      <div className="border-b border-white/[0.08] pb-4">
+        <h1 className="font-display font-medium text-2xl sm:text-3xl text-[#F4EFE6]">
           Espace livreur
         </h1>
-        <p className="text-sm text-[#ABA295] mt-1">
-          Prenez en charge une course, contactez le client et suivez l’itinéraire jusqu’à la porte.
-        </p>
       </div>
 
       {/* KPI */}
@@ -192,14 +190,12 @@ export function DriverView({
             Affiché sur le suivi client dès que vous prenez en charge une livraison.
           </p>
         </div>
-        <div className="flex items-center gap-2.5 border-b border-white/25 pb-1.5">
-          <Phone className="h-4 w-4 shrink-0 text-[#F59B0A]" />
-          <input
-            type="tel"
+        <div className="w-full sm:w-80">
+          <PhoneInput
             value={driverPhone}
-            onChange={(e) => setDriverPhone(e.target.value)}
-            placeholder="+243 81 000 0000"
-            className="w-52 bg-transparent text-sm font-mono-tabular text-[#F4EFE6] outline-none placeholder:text-[#7E766B]"
+            onChange={setDriverPhone}
+            lang="fr"
+            aria-label="Votre numéro partagé avec le client"
           />
         </div>
       </div>
@@ -217,13 +213,20 @@ export function DriverView({
             key={tab.id}
             type="button"
             onClick={() => setFilter(tab.id)}
-            className={`pb-3 text-[11px] uppercase tracking-[0.16em] border-b-2 -mb-px transition-colors cursor-pointer ${
+            className={`relative pb-3 text-[11px] uppercase tracking-[0.16em] transition-colors cursor-pointer ${
               filter === tab.id
-                ? 'border-[#F59B0A] text-[#F4EFE6] font-semibold'
-                : 'border-transparent text-[#ABA295] hover:text-[#F4EFE6]'
+                ? 'text-[#F4EFE6] font-semibold'
+                : 'text-[#ABA295] hover:text-[#F4EFE6]'
             }`}
           >
             {tab.label}
+            {filter === tab.id && (
+              <motion.span
+                layoutId="driver-tab-underline"
+                className="absolute inset-x-0 -bottom-px h-[2px] bg-[#F59B0A]"
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              />
+            )}
           </button>
         ))}
       </div>
@@ -386,7 +389,13 @@ export function DriverView({
                     ))}
                     <div className="flex items-center justify-between border-t border-[#2C2A27] pt-2 font-bold text-[#FAF8F4]">
                       <span>
-                        À encaisser ({order.paymentMethod === 'especes' ? 'Espèces' : 'Mobile Money'})
+                        À encaisser (
+                        {order.paymentMethod === 'carte'
+                          ? `Carte${order.paymentCardBrand ? ` ${CARD_BRAND_LABELS[order.paymentCardBrand]}` : ''}`
+                          : order.paymentMethod === 'mobile_money'
+                            ? `Mobile Money${order.paymentMobileProvider ? ` ${MOBILE_MONEY_LABELS[order.paymentMobileProvider]}` : ''}`
+                            : 'Express (sur place)'}
+                        )
                       </span>
                       <span className="font-mono text-amber-400">
                         {formatMoney(order.totalMinor, order.currency)}

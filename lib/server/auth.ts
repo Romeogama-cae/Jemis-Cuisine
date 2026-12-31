@@ -94,17 +94,23 @@ const ROLE_PREFIX: Record<StaffRole, string> = {
 
 export function generateStaffUsername(
   role: StaffRole,
-  existingUsers: { username: string }[]
+  existingUsers: { username: string; matricule?: string | null }[]
 ): string {
-  const taken = new Set(existingUsers.map((u) => u.username.toLowerCase()));
-  const prefix = ROLE_PREFIX[role];
-  let index = 1;
-  while (index < 10000) {
-    const candidate = `${prefix}-${String(index).padStart(3, '0')}`;
-    if (!taken.has(candidate)) return candidate;
-    index += 1;
+  const taken = new Set<string>();
+  for (const u of existingUsers) {
+    if (u.username) taken.add(u.username.toUpperCase());
+    if (u.matricule) taken.add(u.matricule.toUpperCase());
   }
-  return `${prefix}-${crypto.randomBytes(3).toString('hex')}`;
+  const prefix = ROLE_PREFIX[role].toUpperCase();
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const bytes = crypto.randomBytes(6);
+    let seg = '';
+    for (let i = 0; i < 6; i += 1) seg += alphabet[bytes[i] % alphabet.length];
+    const candidate = `MAT-${prefix}-${seg}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return `MAT-${prefix}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 }
 
 export function createSession(userId: string, role: StaffRole): string {

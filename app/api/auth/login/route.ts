@@ -18,10 +18,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Identifiant et mot de passe requis.' }, { status: 400 });
     }
 
-    const identifier = parsed.data.username.toLowerCase();
+    const identifier = parsed.data.username.trim().toLowerCase();
     const user = getStore().staffUsers.find(
       (u) =>
         u.username.toLowerCase() === identifier ||
+        (u.matricule && u.matricule.toLowerCase() === identifier) ||
         (u.email && u.email.toLowerCase() === identifier)
     );
 

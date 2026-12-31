@@ -4,6 +4,7 @@ import React, { useRef, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import type { CustomerInquiry, InquiryType } from '@/lib/types';
 import { useLanguage } from '@/components/LanguageContext';
+import { PhoneInput } from '@/components/PhoneInput';
 
 export function InquiryForm({
   type,
@@ -12,7 +13,7 @@ export function InquiryForm({
   type: InquiryType;
   accentColor: string;
 }) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -102,7 +103,7 @@ export function InquiryForm({
 
   return (
     <form onSubmit={handleSubmit} className="bg-[#151412] border border-white/[0.09] p-7 sm:p-9 space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+      <div className="space-y-5">
         <div className="space-y-1">
           <label className="block text-[10px] uppercase tracking-[0.2em] text-[#C9C0B3]">
             {t.inquiry.fullName}
@@ -119,19 +120,19 @@ export function InquiryForm({
           />
         </div>
         <div className="space-y-1">
-          <label className="block text-[10px] uppercase tracking-[0.2em] text-[#C9C0B3]">
+          <label htmlFor="inq-phone" className="block text-[10px] uppercase tracking-[0.2em] text-[#C9C0B3]">
             {t.inquiry.phone}
           </label>
-          <input
+          <PhoneInput
+            id="inq-phone"
+            variant="underline"
             required
-            type="tel"
+            lang={lang}
             value={phone}
-            onChange={(e) => {
+            onChange={(val) => {
               idempotencyRef.current = null;
-              setPhone(e.target.value);
+              setPhone(val);
             }}
-            placeholder="+243 9XX XXX XXX"
-            className="w-full bg-transparent border-b border-white/20 py-2.5 text-sm font-mono-tabular text-[#F4EFE6] placeholder:text-[#6B645A] focus:outline-none focus:border-[#F59B0A] transition-colors"
           />
         </div>
       </div>

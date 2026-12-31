@@ -13,7 +13,9 @@ const staffOrderSchema = z.object({
   customerPhone: z.string().trim().max(30).optional().nullable(),
   customerEmail: z.string().trim().email().max(120).optional().nullable().or(z.literal('')),
   deliveryAddress: z.string().trim().max(400).optional().nullable(),
-  paymentMethod: z.enum(['especes', 'mobile_money']),
+  paymentMethod: z.enum(['mobile_money', 'carte', 'especes']),
+  paymentMobileProvider: z.enum(['mpesa', 'airtel_money', 'orange_money', 'afrimoney']).optional().nullable(),
+  paymentCardBrand: z.enum(['visa', 'mastercard', 'amex', 'unionpay']).optional().nullable(),
   notes: z.string().trim().max(300).optional(),
   items: z
     .array(
@@ -108,6 +110,8 @@ export async function POST(req: NextRequest) {
       customerEmail: parsed.data.customerEmail || null,
       deliveryAddress: parsed.data.deliveryAddress || null,
       paymentMethod: parsed.data.paymentMethod,
+      paymentMobileProvider: parsed.data.paymentMobileProvider ?? null,
+      paymentCardBrand: parsed.data.paymentCardBrand ?? null,
       notes: parsed.data.notes,
       items: parsed.data.items,
       source: 'serveur',

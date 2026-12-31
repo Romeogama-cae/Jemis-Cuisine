@@ -53,7 +53,7 @@ export function GalleryView({ restaurant }: { restaurant: RestaurantConfig }) {
   return (
     <PublicShell restaurant={restaurant}>
       <section className="max-w-6xl mx-auto px-5 sm:px-8 py-16 sm:py-24 space-y-12">
-        <div className="space-y-4 border-b border-white/[0.09] pb-9">
+        <div className="border-b border-white/[0.09] pb-8">
           <StrokeRevealHeading
             as="h1"
             immediate
@@ -62,9 +62,6 @@ export function GalleryView({ restaurant }: { restaurant: RestaurantConfig }) {
             lines={[t.gallery.title]}
             className="text-4xl sm:text-5xl lg:text-[3.5rem] leading-[1.06]"
           />
-          <p className="text-sm sm:text-base text-[#ABA295] max-w-2xl leading-relaxed">
-            {t.gallery.subtitle} {restaurant.name}.
-          </p>
         </div>
 
         <div

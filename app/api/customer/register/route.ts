@@ -10,6 +10,7 @@ import {
   sanitizeCustomer,
   type StoredCustomerUser,
 } from '@/lib/server/store';
+import { collectAllIdentifiers, generateCustomerCode } from '@/lib/server/identifiers';
 
 const registerSchema = z
   .object({
@@ -53,9 +54,11 @@ export async function POST(req: NextRequest) {
 
     const { hash, salt } = hashPassword(parsed.data.password);
     const nowIso = new Date().toISOString();
+    const usedIds = collectAllIdentifiers(store);
 
     const newCustomer: StoredCustomerUser = {
       id: `cus-${crypto.randomUUID()}`,
+      customerCode: generateCustomerCode(usedIds),
       fullName: parsed.data.fullName.trim(),
       email: normalizedEmail,
       phone: parsed.data.phone.trim(),

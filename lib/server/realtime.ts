@@ -9,6 +9,7 @@ export type RealtimeEventType =
   | 'closing_created'
   | 'reviews_updated'
   | 'reservations_updated'
+  | 'inquiries_updated'
   | 'staff_updated';
 
 export interface RealtimeEvent {
